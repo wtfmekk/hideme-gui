@@ -9,3 +9,5 @@ Location: `$XDG_STATE_HOME/hideme-gui/crash.json`, or `~/.local/state/hideme-gui
 No remote crash collector or analytics SDK will be added without an explicit design review and user consent. Any future submission must be optional, previewable and off by default.
 
 Simulation terminal diagnostics are local only, enabled for an interactive stderr by default or explicitly with `--simulation-logs`. They contain simulated server selection, fixed operation names, stage transitions and sanitized outcomes, not credentials or raw responses. The app does not save these messages; external terminal/session capture or user redirection may retain them. Crash reporting is unchanged.
+
+Live statistics (0.0.7.dev0) read local interface counters and use local process/interface identity for continuity. They remain in GUI memory only; no session history, automatic speed tests, public-IP lookups, external DNS lookups, analytics or uploads are added. The selected location label reflects a successful local request, not an external geolocation result. No raw identity or counters are added to terminal logs or crash reports.

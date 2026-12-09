@@ -6,6 +6,7 @@ import time
 from .live_client import COMMAND, decode_result
 from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS
 from .monitor import MESSAGES as MONITOR_MESSAGES, parse_reply
+from .session_stats import SessionStats, RequestedServer, Reading, format_reading
 
 MONITOR = "/usr/bin/hideme-gui-monitor"
 CLEAN_RESULTS = frozenset(("stopped", "stopped_dns_verified", "failed_clean", "failed_dns_verified"))
@@ -38,7 +39,7 @@ def build_window():
 
     window = Window()
     window.setWindowTitle("hide.me GUI — Experimental live")
-    window.resize(480, 400)
+    window.resize(520, 430)
     layout = QVBoxLayout(window)
     label = QLabel("EXPERIMENTAL • Leak tests pending. Do not rely on this for privacy.")
     label.setWordWrap(True)
@@ -49,7 +50,10 @@ def build_window():
     action = QLabel("No authorized operation yet.")
     action.setWordWrap(True)
     layout.addWidget(action)
-    stats = QLabel("Observed routed time: —\nInterface received: — | sent: —")
+    server_status = QLabel("Requested location: — (exit unverified)")
+    server_status.setWordWrap(True)
+    layout.addWidget(server_status)
+    stats = QLabel(format_reading(Reading()))
     stats.setWordWrap(True)
     layout.addWidget(stats)
     servers = QComboBox()
@@ -82,7 +86,10 @@ def build_window():
     recovery = [False]
     generation = [0]
     sample_generation = [-1]
-    routed_since = [None]
+    session = SessionStats()
+    requested = RequestedServer()
+    operation = [None]
+    requested_name = [None]
     expected_routes = [False]
 
     def log(message):
@@ -107,19 +114,15 @@ def build_window():
             "\nRecovery required before another connection." if recovery[0] else ""))
         if state == "routes":
             expected_routes[0] = True
-            if routed_since[0] is None:
-                routed_since[0] = time.monotonic()
-            seconds = int(time.monotonic() - routed_since[0])
-            fmt = lambda value: "—" if value is None else f"{value / 1024**2:.2f} MiB"
-            stats.setText(f"Observed routed time: {seconds // 60:02d}:{seconds % 60:02d}\n"
-                          f"Interface received: {fmt(obj['rx'])} | sent: {fmt(obj['tx'])}")
-        else:
-            routed_since[0] = None
-            stats.setText("Observed routed time: —\nInterface received: — | sent: —")
+        # Do not display normal statistics or a server claim while recovery is latched.
+        display = obj if not recovery[0] else {"state": "unknown"}
+        stats.setText(format_reading(session.observe(display, time.monotonic())))
+        name = requested.observe(display)
+        server_status.setText(f"Requested location: {name or '—'} (exit unverified)")
         buttons()
 
     def unknown():
-        apply({"state": "unknown", "rx": None, "tx": None})
+        apply({"state": "unknown", "rx": None, "tx": None, "identity": None})
 
     def poll():
         if busy[0] or watcher.state() != QProcess.ProcessState.NotRunning:
@@ -166,10 +169,16 @@ def build_window():
             expected_routes[0] = True
         elif code in RECOVERY_RESULTS:
             recovery[0] = True
+        if code == "connected" and operation[0] == "connect":
+            requested.connected(requested_name[0])
+        elif code != "connected" or recovery[0]:
+            requested.clear()
+        operation[0] = requested_name[0] = None
         observed[0] = "unknown"
         status.setText("Refreshing local observations…")
-        routed_since[0] = None
-        stats.setText("Observed routed time: —\nInterface received: — | sent: —")
+        session.reset()
+        stats.setText(format_reading(Reading()))
+        server_status.setText("Requested location: — (exit unverified)")
         buttons()
         poll()
 
@@ -179,12 +188,16 @@ def build_window():
         if not os.path.isfile(COMMAND[1]):
             update("unavailable")
             return
+        operation[0] = args[0]
+        requested_name[0] = servers.currentText() if args[0] == "connect" else None
         busy[0] = True
         generation[0] += 1
         buttons()
         status.setText("Local monitoring paused during authorized operation.")
         action.setText("Awaiting authorization / backend operation…")
-        stats.setText("Observed routed time: —\nInterface received: — | sent: —")
+        session.reset()
+        stats.setText(format_reading(Reading()))
+        server_status.setText("Requested location: — (exit unverified)")
         log(args[0])
         process.setArguments([COMMAND[1], *args])
         process.start()

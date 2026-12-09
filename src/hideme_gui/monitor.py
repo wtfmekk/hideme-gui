@@ -87,11 +87,21 @@ def counter(name):
         return None
 
 
+def interface_index():
+    try:
+        with Path("/sys/class/net/vpn/ifindex").open("rb") as stream:
+            value = int(stream.read(32))
+        return value if 0 < value < 2**31 else None
+    except (OSError, ValueError):
+        return None
+
+
 def sample():
-    state, rx, tx = "unknown", None, None
+    state, rx, tx, identity = "unknown", None, None, None
     try:
         active, sub, pid = unit()
         if active == "active" and sub == "running" and pid > 0:
+            before_index = interface_index()
             try:
                 routed = route_is_vpn("-4", "1.1.1.1") and route_is_vpn("-6", "2606:4700:4700::1111")
             except (OSError, ValueError, subprocess.SubprocessError, RecursionError):
@@ -99,6 +109,13 @@ def sample():
             state = "routes" if routed else "degraded"
             if routed:
                 rx, tx = counter("rx_bytes"), counter("tx_bytes")
+                after_index = interface_index()
+                if before_index != after_index:
+                    state, rx, tx, identity = "unknown", None, None, None
+                elif before_index is None:
+                    rx, tx = None, None
+                else:
+                    identity = [pid, before_index]
         elif active == "inactive" and sub == "dead" and pid == 0:
             state = "recovery" if residue() else "idle"
         elif active == "failed":
@@ -107,23 +124,28 @@ def sample():
             state = "transition"
         # Reject a sample if the service changed while observing routes.
         if unit() != (active, sub, pid):
-            state, rx, tx = "unknown", None, None
+            state, rx, tx, identity = "unknown", None, None, None
     except (OSError, ValueError, KeyError, subprocess.SubprocessError, RecursionError):
-        state, rx, tx = "unknown", None, None
-    return {"version": 1, "state": state, "rx": rx, "tx": tx}
+        state, rx, tx, identity = "unknown", None, None, None
+    return {"version": 2, "state": state, "rx": rx, "tx": tx, "identity": identity}
 
 
 def parse_reply(raw):
     if len(raw) > 1024:
         raise ValueError
     obj = json.loads(raw)
-    if (not isinstance(obj, dict) or set(obj) != {"version", "state", "rx", "tx"}
-            or type(obj["version"]) is not int or obj["version"] != 1
+    if (not isinstance(obj, dict) or set(obj) != {"version", "state", "rx", "tx", "identity"}
+            or type(obj["version"]) is not int or obj["version"] != 2
             or not isinstance(obj["state"], str) or obj["state"] not in MESSAGES):
+        raise ValueError
+    identity = obj["identity"]
+    if identity is not None and (obj["state"] != "routes"
+            or not isinstance(identity, list) or len(identity) != 2
+            or any(type(x) is not int or not 0 < x < 2**31 for x in identity)):
         raise ValueError
     for key in ("rx", "tx"):
         value = obj[key]
-        if value is not None and (obj["state"] != "routes" or type(value) is not int
+        if value is not None and (obj["state"] != "routes" or identity is None or type(value) is not int
                                   or not 0 <= value < 2**64):
             raise ValueError
     return obj

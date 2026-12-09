@@ -1,8 +1,8 @@
 # Local development package; builds the committed HEAD of this checkout.
 # Review the PKGBUILD and source before installing; do not run makepkg as root.
 pkgname=hideme-gui-dev
-pkgver=0.0.6.dev6
-pkgrel=3
+pkgver=0.0.7.dev0
+pkgrel=1
 pkgdesc='Unofficial hide.me mock GUI and experimental live controller'
 arch=('any')
 url='https://github.com/wtfmekk/hideme-gui'
@@ -17,7 +17,7 @@ prepare() {
     mkdir -p "$srcdir/hideme-gui"
     # Snapshot only committed files, not credentials or other local files.
     git -C "$startdir" archive --format=tar HEAD | bsdtar -xf - -C "$srcdir/hideme-gui"
-    grep -Fx 'version = "0.0.6.dev6"' "$srcdir/hideme-gui/pyproject.toml" >/dev/null
+    grep -Fx 'version = "0.0.7.dev0"' "$srcdir/hideme-gui/pyproject.toml" >/dev/null
 }
 
 check() {
@@ -31,7 +31,7 @@ package() {
     local app="$pkgdir/usr/lib/hideme-gui/app/hideme_gui"
     local private="$pkgdir/usr/lib/hideme-gui/private/hideme_gui"
     # Explicit allowlist. No local files, caches or credentials.
-    for module in __init__.py __main__.py backend.py mock.py crash.py helper_client.py diagnostics.py install_check.py token_client.py workflow.py simulation.py simulation_log.py preflight_client.py live_check_ui.py live_ui.py live_client.py live_protocol.py monitor.py leak_check.py; do
+    for module in __init__.py __main__.py backend.py mock.py crash.py helper_client.py diagnostics.py install_check.py token_client.py workflow.py simulation.py simulation_log.py preflight_client.py live_check_ui.py live_ui.py live_client.py live_protocol.py monitor.py leak_check.py session_stats.py; do
         install -Dm644 "src/hideme_gui/$module" "$app/$module"
     done
     for module in __init__.py backend.py privileged.py token_ops.py preflight.py live_ops.py live_protocol.py dns_guard.py recovery.py; do

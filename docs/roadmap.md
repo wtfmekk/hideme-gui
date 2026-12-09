@@ -66,3 +66,14 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 ## 0.0.6.dev6 (awaiting target validation)
 - Same-boot root-only recovery journal, resolver backup and exact managed session inventory; tagged WireGuard link.
 - Explicit authorized recovery of recorded residue only; refuse unconfirmed sessions or foreign changes. No automatic repair and no blanket flush. VM-first testing.
+
+## 0.0.6.dev6-3 target results (2026-12-10)
+- Numeric iproute2 compatibility corrected; normal connection/disconnection and root:root 0600 journal creation/removal reported successful.
+- After SIGKILL, user observed the failed unit, orphaned rules/routes/interface and retained journal. Following recovery, preflight and known routing checks were clear, journal absent, backend inactive, HTTPS request returned 200 and reconnection worked. User-reported target evidence for this specific crash/recovery path.
+- Real timeout recovery, unconfirmed-session crash cases, installed inactive-session authorization, independent packet/DNS leakage and broader security review remain alpha gates. No general kill-switch or leak-free claim.
+
+## 0.0.7.dev0 (awaiting target validation)
+- Passive session statistics: measured interval download/upload bit rates, received/sent byte deltas and observed duration; in-memory only. Discontinuities reset rather than create spikes.
+- Monitor protocol v2 adds local service PID/interface index for counter continuity; no new root privileges or external requests.
+- Requested location from a successful GUI connect, scoped to the observed local identity; actual exit location not independently verified. Existing externally initiated connection location is unknown.
+- Simulation remains default; no changes to recovery/PolicyKit/live helper. Further connection management and the full redesign remain future work.

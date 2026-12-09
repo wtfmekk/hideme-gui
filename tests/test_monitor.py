@@ -23,8 +23,9 @@ class MonitorTests(unittest.TestCase):
     @patch.object(m, "unit", return_value=("active", "running", 12))
     @patch.object(m, "route_is_vpn", return_value=True)
     @patch.object(m, "counter", side_effect=[100, 200])
-    def test_routes_and_counters(self, counter, route, unit):
-        self.assertEqual(m.sample(), {"version": 1, "state": "routes", "rx": 100, "tx": 200})
+    @patch.object(m, "interface_index", return_value=15)
+    def test_routes_and_counters(self, index, counter, route, unit):
+        self.assertEqual(m.sample(), {"version": 2, "state": "routes", "rx": 100, "tx": 200, "identity": [12, 15]})
 
     @patch.object(m, "unit", return_value=("active", "running", 12))
     @patch.object(m, "route_is_vpn", side_effect=[True, False])
@@ -50,17 +51,42 @@ class MonitorTests(unittest.TestCase):
         self.assertTrue(m.residue())
 
     def test_parse_rejects_sensitive_fields(self):
-        for obj in ({"version": 1, "state": "routes", "rx": 1, "tx": 2, "ip": "private"},
-                    {"version": 1, "state": "idle", "rx": 1, "tx": None},
-                    {"version": 1, "state": "routes", "rx": True, "tx": None}):
+        for obj in ({"version": 2, "state": "routes", "rx": 1, "tx": 2, "identity": [12, 15], "ip": "private"},
+                    {"version": 2, "state": "idle", "rx": 1, "tx": None, "identity": None},
+                    {"version": 2, "state": "routes", "rx": True, "tx": None, "identity": [12, 15]}):
             with self.assertRaises(ValueError):
                 m.parse_reply(json.dumps(obj).encode())
 
     def test_parse_valid(self):
-        self.assertEqual(m.parse_reply(b'{"version":1,"state":"routes","rx":1,"tx":null}')["rx"], 1)
+        self.assertEqual(m.parse_reply(b'{"version":2,"state":"routes","rx":1,"tx":null,"identity":[12,15]}')["rx"], 1)
 
     @patch.object(m, "unit", side_effect=[("active", "running", 12), ("inactive", "dead", 0)])
     @patch.object(m, "route_is_vpn", return_value=True)
     @patch.object(m, "counter", return_value=100)
-    def test_service_changed_mid_sample(self, counter, route, unit):
-        self.assertEqual(m.sample(), {"version": 1, "state": "unknown", "rx": None, "tx": None})
+    @patch.object(m, "interface_index", return_value=15)
+    def test_service_changed_mid_sample(self, index, counter, route, unit):
+        self.assertEqual(m.sample(), {"version": 2, "state": "unknown", "rx": None, "tx": None, "identity": None})
+
+    @patch.object(m, "unit", return_value=("active", "running", 12))
+    @patch.object(m, "route_is_vpn", return_value=True)
+    @patch.object(m, "counter", return_value=100)
+    @patch.object(m, "interface_index", side_effect=[15, 16])
+    def test_interface_changed_mid_sample(self, index, counter, route, unit):
+        self.assertEqual(m.sample(), {"version": 2, "state": "unknown", "rx": None, "tx": None, "identity": None})
+
+    @patch.object(m, "unit", return_value=("active", "running", 12))
+    @patch.object(m, "route_is_vpn", return_value=True)
+    @patch.object(m, "counter", return_value=100)
+    @patch.object(m, "interface_index", return_value=None)
+    def test_missing_identity_withholds_counters(self, index, counter, route, unit):
+        self.assertEqual(m.sample(), {"version": 2, "state": "routes", "rx": None, "tx": None, "identity": None})
+
+    def test_invalid_identity_rejected(self):
+        for identity in ([True, 15], [12, 0], [12], "12:15", None):
+            with self.assertRaises(ValueError):
+                m.parse_reply(json.dumps({"version": 2, "state": "routes", "rx": 1,
+                                          "tx": 2, "identity": identity}).encode())
+
+    def test_old_monitor_protocol_rejected(self):
+        with self.assertRaises(ValueError):
+            m.parse_reply(b'{"version":1,"state":"routes","rx":1,"tx":2}')
