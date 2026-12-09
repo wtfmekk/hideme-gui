@@ -21,6 +21,10 @@ LIMIT = 4 * 1024 * 1024
 FAMILIES = ("-4", "-6")
 
 
+class ConfirmationError(ValueError):
+    """Only fixed diagnostic categories; never include raw network data."""
+
+
 def read_private(path=JOURNAL):
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     with os.fdopen(fd, "rb") as stream:
@@ -152,9 +156,19 @@ def route_args(family, item):
     # Match exact recorded JSON first, then use unique destination/type plus
     # device, gateway and metric where present. Refuse multipath/unknown types.
     allowed = {"dst", "table", "type", "dev", "gateway", "protocol", "scope",
-               "metric", "flags", "mtu", "pref", "prefsrc"}
+               "metric", "flags", "mtu", "metrics", "pref", "prefsrc"}
     if set(item) - allowed or item.get("table") not in (55555, "55555"):
         raise ValueError
+    # iproute2 represents RTA_METRICS as a JSON array. Accept only MTU
+    # metadata used by this backend; preserve the complete object in the
+    # inventory and still require an exact match before any deletion.
+    if "metrics" in item:
+        metrics = item["metrics"]
+        if (not isinstance(metrics, list) or len(metrics) != 1
+                or not isinstance(metrics[0], dict) or set(metrics[0]) != {"mtu"}
+                or type(metrics[0]["mtu"]) is not int
+                or not 68 <= metrics[0]["mtu"] <= 65535):
+            raise ValueError
     kind = item.get("type", "unicast")
     if kind not in ("unicast", "throw"):
         raise ValueError
@@ -202,33 +216,44 @@ def inventory():
 
 
 def confirm(unit_info):
-    obj = read_private()
-    if obj["phase"] != "prepared":
-        raise ValueError
-    unit = unit_info()
-    if unit[0:2] != ("active", "running") or unit[2] <= 0:
-        raise ValueError
-    result = preflight.run(("/usr/bin/pgrep", "-x", "hide.me"))
-    if (result.returncode != 0 or result.stdout.split() != [str(unit[2]).encode("ascii")]
-            or preflight.units() != "clear"):
-        raise ValueError
-    current = link()
-    if current is None or current["alias"]:
-        raise ValueError
-    owned = inventory()
-    if any(not owned[f]["rules"] or not owned[f]["routes"] for f in FAMILIES):
-        raise ValueError
-    identity, contents = resolver_read()
-    if identity != obj["dns_identity"] or not baseline_agrees(obj["dns_before"]):
-        raise ValueError
-    run_ip("link", "set", "dev", "vpn", "alias", obj["tag"])
-    tagged = link()
-    if tagged != {"index": current["index"], "alias": obj["tag"]}:
-        raise ValueError
-    if unit_info() != unit:
-        raise ValueError
-    obj.update(phase="confirmed", link=tagged, inventory=owned, dns_connected=contents)
-    save(obj, replace=True)
+    stage = "journal"
+    try:
+        obj = read_private()
+        if obj["phase"] != "prepared":
+            raise ValueError
+        stage = "service"
+        unit = unit_info()
+        if unit[0:2] != ("active", "running") or unit[2] <= 0:
+            raise ValueError
+        result = preflight.run(("/usr/bin/pgrep", "-x", "hide.me"))
+        if (result.returncode != 0 or result.stdout.split() != [str(unit[2]).encode("ascii")]
+                or preflight.units() != "clear"):
+            raise ValueError
+        stage = "interface"
+        current = link()
+        if current is None or current["alias"]:
+            raise ValueError
+        stage = "inventory"
+        owned = inventory()
+        if any(not owned[f]["rules"] or not owned[f]["routes"] for f in FAMILIES):
+            raise ValueError
+        stage = "resolver"
+        identity, contents = resolver_read()
+        if identity != obj["dns_identity"] or not baseline_agrees(obj["dns_before"]):
+            raise ValueError
+        stage = "tag"
+        run_ip("link", "set", "dev", "vpn", "alias", obj["tag"])
+        tagged = link()
+        if tagged != {"index": current["index"], "alias": obj["tag"]}:
+            raise ValueError
+        stage = "service"
+        if unit_info() != unit:
+            raise ValueError
+        stage = "journal"
+        obj.update(phase="confirmed", link=tagged, inventory=owned, dns_connected=contents)
+        save(obj, replace=True)
+    except Exception:
+        raise ConfirmationError(stage) from None
 
 
 def subset(current, recorded):

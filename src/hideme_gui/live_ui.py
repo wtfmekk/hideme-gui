@@ -4,7 +4,7 @@ import sys
 import time
 
 from .live_client import COMMAND, decode_result
-from .live_protocol import SERVERS, MESSAGES
+from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS
 from .monitor import MESSAGES as MONITOR_MESSAGES, parse_reply
 
 MONITOR = "/usr/bin/hideme-gui-monitor"
@@ -159,7 +159,7 @@ def build_window():
         generation[0] += 1
         action.setText("Last authorized result: " + MESSAGES[code])
         log(MESSAGES[code])
-        if code in CLEAN_RESULTS:
+        if code in CLEAN_RESULTS or code in CLEAN_STAGE_RESULTS:
             recovery[0] = False
             expected_routes[0] = False
         elif code == "connected":

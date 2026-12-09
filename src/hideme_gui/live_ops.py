@@ -202,20 +202,34 @@ def connect(host):
             return "dns_recovery"
     except (OSError, ValueError):
         return "dns_recovery"
+    stage = "start"
     # After start is attempted, always reconcile on failure, even if start
     # returned an error or timed out. No automatic retry / token renewal.
     try:
         if systemctl("start", timeout=20).returncode != 0:
             raise ValueError
+        stage = "initial_state"
         if request("state") != "clean":
             raise ValueError
+        stage = "configure"
         request("configure", host)
-        if request("connect") != "connected" or request("state") != "connected":
+        stage = "connect"
+        if request("connect") != "connected":
             raise ValueError
+        stage = "connected_state"
+        if request("state") != "connected":
+            raise ValueError
+        stage = "journal"
         recovery.confirm(unit_info)
         return "connected"
-    except Exception:
-        return finish_cleanup(failed=True)
+    except Exception as exc:
+        if isinstance(exc, recovery.ConfirmationError) and str(exc) in (
+                "journal", "service", "interface", "inventory", "resolver", "tag"):
+            stage = str(exc)
+        result = finish_cleanup(failed=True)
+        if result == "failed_dns_verified":
+            return "failed_at_" + stage
+        return result
 
 
 def test_hold():

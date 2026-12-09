@@ -2,7 +2,7 @@
 # Review the PKGBUILD and source before installing; do not run makepkg as root.
 pkgname=hideme-gui-dev
 pkgver=0.0.6.dev6
-pkgrel=1
+pkgrel=2
 pkgdesc='Unofficial hide.me mock GUI and experimental live controller'
 arch=('any')
 url='https://github.com/wtfmekk/hideme-gui'

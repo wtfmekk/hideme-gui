@@ -133,3 +133,14 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(run.call_args_list, [
             call("link", "del", "dev", "vpn"), call(*r.route_args("-4", LO)),
             call(*r.route_args("-4", THROW)), call(*r.rule_args("-4", RULE))])
+
+    def test_iproute2_mtu_metrics(self):
+        route = dict(VPN, metrics=[{"mtu": 1392}])
+        self.assertEqual(r.route_args("-4", route), r.route_args("-4", VPN))
+        with self.assertRaises(ValueError):
+            r.validate_inventory(state([RULE], [route]), state([RULE], [VPN]))
+
+    def test_unknown_metrics_refused(self):
+        for metrics in ([{"mtu": 1392, "other": 1}], [{"mtu": "1392"}], [{"mtu": 0}], {"mtu": 1392}):
+            with self.assertRaises(ValueError):
+                r.route_args("-4", dict(VPN, metrics=metrics))

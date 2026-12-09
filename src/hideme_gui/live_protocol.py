@@ -24,6 +24,26 @@ MESSAGES = {
 }
 
 
+FAILURE_STAGES = {
+    "start": "backend start",
+    "initial_state": "initial backend state",
+    "configure": "server configuration",
+    "connect": "backend connection",
+    "connected_state": "backend connected-state verification",
+    "journal": "recovery journal",
+    "service": "managed process identity",
+    "interface": "WireGuard interface identity",
+    "inventory": "routing inventory validation",
+    "resolver": "resolver identity/baseline",
+    "tag": "interface tagging",
+}
+CLEAN_STAGE_RESULTS = frozenset("failed_at_" + stage for stage in FAILURE_STAGES)
+for stage, description in FAILURE_STAGES.items():
+    MESSAGES["failed_at_" + stage] = (
+        "Connection failed at " + description +
+        "; known routes clear and resolver file contents restored.")
+
+
 def valid_args(args):
     return (args in (["status"], ["disconnect"], ["test-hold"]) or
             len(args) == 2 and args[0] == "connect" and args[1] in HOSTS)

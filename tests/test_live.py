@@ -218,7 +218,7 @@ class LiveTests(unittest.TestCase):
     @patch.object(o, "cleanup", return_value=True)
     def test_connect_request_timeout_reconciles_dns(self, cleanup, req, ctl, snap, info):
         o.dns_guard.verify_and_clear.return_value = "match"
-        self.assertEqual(o.connect("free-us"), "failed_dns_verified")
+        self.assertEqual(o.connect("free-us"), "failed_at_connect")
         cleanup.assert_called_once_with(force_stop=True, allow_recovery=False)
 
     @patch.object(o, "unit_info", return_value=STOPPED)
@@ -233,3 +233,20 @@ class LiveTests(unittest.TestCase):
     def test_no_automatic_mutation_on_failure(self, snap, info):
         self.assertFalse(o.cleanup())
         o.recovery.recover.assert_not_called()
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", return_value=CLEAR)
+    @patch.object(o, "systemctl", return_value=subprocess.CompletedProcess([], 0))
+    @patch.object(o, "request", side_effect=["clean", True, "connected", "connected"])
+    @patch.object(o, "cleanup", return_value=True)
+    def test_confirmation_failure_is_distinct(self, cleanup, req, ctl, snap, info):
+        o.recovery.confirm.side_effect = o.recovery.ConfirmationError("inventory")
+        o.dns_guard.verify_and_clear.return_value = "match"
+        self.assertEqual(o.connect("free-us"), "failed_at_inventory")
+        cleanup.assert_called_once_with(force_stop=True, allow_recovery=False)
+
+    def test_stage_results_are_allowlisted(self):
+        for code in p.CLEAN_STAGE_RESULTS:
+            raw = json.dumps({"version": 1, "result": code}).encode()
+            self.assertEqual(decode_result(0, raw), code)
+        self.assertEqual(decode_result(0, b'{"version":1,"result":"failed_at_secret"}'), "unavailable")
