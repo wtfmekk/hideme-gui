@@ -77,3 +77,12 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - Monitor protocol v2 adds local service PID/interface index for counter continuity; no new root privileges or external requests.
 - Requested location from a successful GUI connect, scoped to the observed local identity; actual exit location not independently verified. Existing externally initiated connection location is unknown.
 - Simulation remains default; no changes to recovery/PolicyKit/live helper. Further connection management and the full redesign remain future work.
+
+## 0.0.7.dev0 target results
+- User reported all nine live checks passed: connection, requested location, duration, download and upload speeds, accumulating usage, reset on disconnect and reconnect, normal DNS/routing cleanup.
+
+## 0.0.7.dev1 (part 1: descriptive stages; awaiting validation)
+- Actual controller stages and rollback/cleanup progress in live GUI and CLI. No simulated percent or raw backend logs.
+- Part 2 (pending): safe cancellation at bounded operation boundaries, with verified rollback.
+- Part 3 (pending): explicit server switching after verified cleanup; assess direct-traffic gap before design.
+- Scope deliberately excludes graphs, peak/average rates and last-session history. No changes to authorization, recovery algorithms or monitor protocol in part 1. Real timeout validation remains an alpha gate.

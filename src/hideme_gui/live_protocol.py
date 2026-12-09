@@ -58,3 +58,68 @@ def parse_reply(raw):
             or not isinstance(obj["result"], str) or obj["result"] not in MESSAGES):
         raise ValueError
     return obj["result"]
+
+
+# Progress is advisory only. Fixed ASCII frames travel over stderr; the
+# single final JSON result on stdout remains the authority for state changes.
+PROGRESS_MESSAGES = {
+    "preflight": "Checking network configuration and token readiness…",
+    "prepare": "Preparing recovery journal and DNS baseline…",
+    "start": "Starting VPN backend…",
+    "initial_state": "Checking initial backend state…",
+    "configure": "Configuring selected server…",
+    "connect": "Establishing VPN connection…",
+    "connected_state": "Checking backend connection state…",
+    "journal": "Verifying recovery inventory and resolver identity…",
+    "rollback": "Connection failed; rolling back…",
+    "shutdown": "Stopping managed VPN backend…",
+    "verify_routes": "Checking routing cleanup…",
+    "recover": "Attempting targeted recovery of recorded resources…",
+    "verify_dns": "Checking DNS restoration…",
+    "status": "Checking managed backend status…",
+    "hold": "Checking and applying controlled lab hold…",
+}
+PROGRESS_PREFIX = b"HIDEME_GUI_STAGE "
+MAX_PROGRESS_LINE = 128
+MAX_PROGRESS_EVENTS = 24
+
+
+def progress_frame(stage):
+    if stage not in PROGRESS_MESSAGES:
+        raise ValueError
+    return PROGRESS_PREFIX + stage.encode("ascii") + b"\n"
+
+
+class ProgressReader:
+    """Bounded, incremental parser for a mixed diagnostic stderr stream.
+
+    Drop unknown, oversized, and unterminated lines. Never render raw
+    stderr, and never interpret a progress frame as a final result.
+    """
+    def __init__(self):
+        self.partial = b""
+        self.discard = False
+        self.count = 0
+
+    def feed(self, chunk):
+        events = []
+        parts = chunk.split(b"\n")
+        for index, part in enumerate(parts):
+            complete = index < len(parts) - 1
+            if not self.discard:
+                if len(self.partial) + len(part) > MAX_PROGRESS_LINE:
+                    self.partial = b""
+                    self.discard = True
+                else:
+                    self.partial += part
+            if not complete:
+                continue
+            if not self.discard and self.count < MAX_PROGRESS_EVENTS:
+                if self.partial.startswith(PROGRESS_PREFIX):
+                    stage = self.partial[len(PROGRESS_PREFIX):].decode("ascii", errors="replace")
+                    if stage in PROGRESS_MESSAGES:
+                        events.append(stage)
+                        self.count += 1
+            self.partial = b""
+            self.discard = False
+        return events

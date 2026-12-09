@@ -4,7 +4,7 @@ import sys
 import time
 
 from .live_client import COMMAND, decode_result
-from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS
+from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS, PROGRESS_MESSAGES, ProgressReader
 from .monitor import MESSAGES as MONITOR_MESSAGES, parse_reply
 from .session_stats import SessionStats, RequestedServer, Reading, format_reading
 
@@ -75,7 +75,7 @@ def build_window():
     for proc in (process, watcher):
         proc.setWorkingDirectory("/")
         proc.setStandardInputFile(QProcess.nullDevice())
-        proc.setStandardErrorFile(QProcess.nullDevice())
+    watcher.setStandardErrorFile(QProcess.nullDevice())
     timer = QTimer(window)
     timer.setInterval(2000)
     watchdog = QTimer(window)
@@ -91,6 +91,7 @@ def build_window():
     operation = [None]
     requested_name = [None]
     expected_routes = [False]
+    progress = [ProgressReader()]
 
     def log(message):
         if sys.stderr and sys.stderr.isatty():
@@ -190,19 +191,30 @@ def build_window():
             return
         operation[0] = args[0]
         requested_name[0] = servers.currentText() if args[0] == "connect" else None
+        progress[0] = ProgressReader()
         busy[0] = True
         generation[0] += 1
         buttons()
         status.setText("Local monitoring paused during authorized operation.")
-        action.setText("Awaiting authorization / backend operation…")
+        action.setText("Awaiting administrator authorization…")
         session.reset()
         stats.setText(format_reading(Reading()))
         server_status.setText("Requested location: — (exit unverified)")
-        log(args[0])
+        log(args[0] + ": awaiting administrator authorization")
         process.setArguments([COMMAND[1], *args])
         process.start()
 
+    def progress_ready():
+        raw = bytes(process.readAllStandardError())
+        if not busy[0]:
+            return
+        for stage in progress[0].feed(raw):
+            message = PROGRESS_MESSAGES[stage]
+            action.setText(message)
+            log(message)
+
     def finish(code, exit_status):
+        progress_ready()
         raw = bytes(process.readAllStandardOutput())
         update(decode_result(code, raw) if exit_status == QProcess.ExitStatus.NormalExit
                else "unavailable")
@@ -213,6 +225,7 @@ def build_window():
     connect.clicked.connect(lambda: start(["connect", servers.currentData()]))
     disconnect.clicked.connect(lambda: start(["disconnect"]))
     inspect.clicked.connect(lambda: start(["status"]))
+    process.readyReadStandardError.connect(progress_ready)
     process.finished.connect(finish)
     process.errorOccurred.connect(failed)
     watcher.finished.connect(monitor_done)

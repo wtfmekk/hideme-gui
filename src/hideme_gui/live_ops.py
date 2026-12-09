@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import select
 import stat
 import struct
 import subprocess
@@ -18,11 +19,26 @@ from .backend import UnixHTTPConnection, MAX_RESPONSE, parse_state
 from .privileged import authorized_invocation, check_socket
 from .preflight import snapshot, ENV, KEYS
 from . import dns_guard, recovery
-from .live_protocol import HOSTS, valid_args, MESSAGES
+from .live_protocol import HOSTS, valid_args, MESSAGES, progress_frame
 
 UNIT = "hideme-gui-live.service"
 SOCKET = "/run/hideme-gui-live/control.sock"
 LOCK_DIR = Path("/run/hideme-gui-controller")
+_progress_enabled = False
+
+
+def emit_progress(stage):
+    # Advisory output only. Never let a closed/full diagnostic pipe change
+    # an authorized networking operation or its cleanup result. Frames are
+    # fixed and shorter than PIPE_BUF; skip output when not writable.
+    if not _progress_enabled:
+        return
+    try:
+        frame = progress_frame(stage)
+        if select.select([], [2], [], 0)[1]:
+            os.write(2, frame)
+    except (OSError, ValueError):
+        pass
 
 
 def systemctl(*args, timeout=5):
@@ -146,11 +162,15 @@ def cleanup(force_stop=False, allow_recovery=False):
         if force_stop or not stopped(info):
             if systemctl("stop", timeout=85).returncode != 0:
                 return False
+        emit_progress("verify_routes")
         final = unit_info()
         if not stopped(final):
             return False
         if not clear_routes(snapshot()):
-            if not allow_recovery or not recovery.recover(lambda: stopped(unit_info())):
+            if not allow_recovery:
+                return False
+            emit_progress("recover")
+            if not recovery.recover(lambda: stopped(unit_info())):
                 return False
             if not stopped(unit_info()) or not clear_routes(snapshot()):
                 return False
@@ -166,8 +186,10 @@ def cleanup(force_stop=False, allow_recovery=False):
 def finish_cleanup(failed=False):
     # Failure rollback retains conservative non-mutating behavior; explicit
     # Disconnect/recovery is required for journal-based repair.
+    emit_progress("rollback" if failed else "shutdown")
     if not cleanup(force_stop=failed, allow_recovery=not failed):
         return "recovery"
+    emit_progress("verify_dns")
     # If routes were already absent, a crash may still have left DNS behind.
     if not failed and recovery.pending():
         if dns_guard.pending() and not recovery.restore_dns_if_confirmed():
@@ -189,12 +211,14 @@ def finish_cleanup(failed=False):
 def connect(host):
     if host not in HOSTS:
         return "blocked"
+    emit_progress("preflight")
     info = unit_info()
     if not stopped(info):
         return "blocked"
     snap = snapshot()
     if snap["token"] != "present_unverified" or not clear_routes(snap):
         return "blocked"
+    emit_progress("prepare")
     try:
         if recovery.pending() or not dns_guard.prepare():
             return "dns_recovery"
@@ -206,20 +230,26 @@ def connect(host):
     # After start is attempted, always reconcile on failure, even if start
     # returned an error or timed out. No automatic retry / token renewal.
     try:
+        emit_progress(stage)
         if systemctl("start", timeout=20).returncode != 0:
             raise ValueError
         stage = "initial_state"
+        emit_progress(stage)
         if request("state") != "clean":
             raise ValueError
         stage = "configure"
+        emit_progress(stage)
         request("configure", host)
         stage = "connect"
+        emit_progress(stage)
         if request("connect") != "connected":
             raise ValueError
         stage = "connected_state"
+        emit_progress(stage)
         if request("state") != "connected":
             raise ValueError
         stage = "journal"
+        emit_progress(stage)
         recovery.confirm(unit_info)
         return "connected"
     except Exception as exc:
@@ -261,7 +291,9 @@ def dispatch(args):
             if args[0] == "disconnect":
                 return finish_cleanup()
             if args[0] == "test-hold":
+                emit_progress("hold")
                 return test_hold()
+            emit_progress("status")
             return status()
     except BlockingIOError:
         return "busy"
@@ -270,10 +302,15 @@ def dispatch(args):
 
 
 def main():
+    global _progress_enabled
     args = sys.argv[1:]
     if not valid_args(args) or not authorized_invocation(os.geteuid(), [], os.environ.get("PKEXEC_UID")):
         return 2
     os.umask(0o077)
-    code = dispatch(args)
+    _progress_enabled = True
+    try:
+        code = dispatch(args)
+    finally:
+        _progress_enabled = False
     print(json.dumps({"version": 1, "result": code if code in MESSAGES else "recovery"}))
     return 0
