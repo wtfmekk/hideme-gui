@@ -1,0 +1,196 @@
+"""Authorized controller for one dedicated root-only upstream service.
+
+All inputs are allowlisted. No raw API replies, routing mutations, or credentials
+are exposed to the GUI. A failed/unknown cleanup never reports disconnected.
+"""
+import fcntl
+import json
+import os
+from pathlib import Path
+import socket
+import stat
+import struct
+import subprocess
+import sys
+from contextlib import contextmanager
+
+from .backend import UnixHTTPConnection, MAX_RESPONSE, parse_state
+from .privileged import authorized_invocation, check_socket
+from .preflight import snapshot, ENV
+from .live_protocol import HOSTS, valid_args, MESSAGES
+
+UNIT = "hideme-gui-live.service"
+SOCKET = "/run/hideme-gui-live/control.sock"
+LOCK_DIR = Path("/run/hideme-gui-controller")
+
+
+def systemctl(*args, timeout=5):
+    return subprocess.run(("/usr/bin/systemctl", "--no-ask-password", *args, UNIT),
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, cwd="/", env=ENV,
+                          timeout=timeout, check=False)
+
+
+def unit_info():
+    result = systemctl("show", "--property=LoadState,ActiveState,SubState,MainPID")
+    if result.returncode != 0:
+        raise ValueError
+    fields = dict(line.split("=", 1) for line in result.stdout.decode("ascii").splitlines())
+    if fields.get("LoadState") != "loaded":
+        raise ValueError
+    active = fields["ActiveState"]
+    pid = int(fields["MainPID"])
+    if pid < 0:
+        raise ValueError
+    return active, fields["SubState"], pid
+
+
+def stopped(info):
+    return info[0] in ("inactive", "failed") and info[2] == 0
+
+
+def clear_routes(snap):
+    return all(value == "clear" for value in snap["checks"].values())
+
+
+@contextmanager
+def operation_lock():
+    LOCK_DIR.mkdir(mode=0o700, exist_ok=True)
+    info = LOCK_DIR.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o700:
+        raise PermissionError
+    fd = os.open(LOCK_DIR / "operation.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW |
+                 os.O_CLOEXEC | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o600):
+            raise PermissionError
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
+class OwnedConnection(UnixHTTPConnection):
+    def __init__(self, pid, timeout):
+        super().__init__(SOCKET, timeout)
+        self.pid = pid
+
+    def connect(self):
+        super().connect()
+        try:
+            pid, uid, _ = struct.unpack("3i", self.sock.getsockopt(
+                socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
+            if uid != 0 or pid != self.pid:
+                raise PermissionError
+        except BaseException:
+            self.close()
+            raise
+
+
+def request(operation, host=None):
+    if operation == "configure" and host in HOSTS:
+        method, path = "POST", "/configuration"
+        body = json.dumps({"Rest": {"Host": host + ".hideservers.net"}}).encode("ascii")
+    elif operation in ("state", "connect", "destroy") and host is None:
+        method, path, body = "GET", "/" + operation, None
+    else:
+        raise ValueError
+    active, sub, pid = unit_info()
+    if active != "active" or sub != "running" or pid <= 0:
+        raise ValueError
+    check_socket(SOCKET)
+    conn = OwnedConnection(pid, 45 if operation in ("connect", "destroy") else 5)
+    try:
+        conn.request(method, path, body=body, headers={
+            "Connection": "close", "Content-Type": "application/json"})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise ValueError
+        raw = response.read(MAX_RESPONSE + 1)
+        if len(raw) > MAX_RESPONSE:
+            raise ValueError
+        obj = json.loads(raw)
+        if operation == "configure":
+            if not isinstance(obj, dict) or "error" in obj or obj.get("result") is not True:
+                raise ValueError
+            return True
+        return parse_state(obj).code
+    finally:
+        conn.close()
+
+
+def status():
+    info = unit_info()
+    if stopped(info):
+        return "stopped" if clear_routes(snapshot()) else "recovery"
+    if info[0] == "active" and request("state") == "connected":
+        return "connected"
+    return "recovery"
+
+
+def cleanup(force_stop=False):
+    # Only our fixed unit. Never delete routes or stop a third-party backend.
+    try:
+        info = unit_info()
+        if info[0] == "active":
+            try:
+                request("destroy")
+            except Exception:
+                pass  # Lost reply / busy upstream; service shutdown is the fallback.
+        if force_stop or not stopped(info):
+            systemctl("stop", timeout=85)
+        return stopped(unit_info()) and clear_routes(snapshot())
+    except Exception:
+        return False
+
+
+def connect(host):
+    if host not in HOSTS:
+        return "blocked"
+    info = unit_info()
+    if not stopped(info):
+        return "blocked"
+    snap = snapshot()
+    if snap["token"] != "present_unverified" or not clear_routes(snap):
+        return "blocked"
+    # After start is attempted, always reconcile on failure, even if start
+    # returned an error or timed out. No automatic retry / token renewal.
+    try:
+        if systemctl("start", timeout=20).returncode != 0:
+            raise ValueError
+        if request("state") != "clean":
+            raise ValueError
+        request("configure", host)
+        if request("connect") != "connected" or request("state") != "connected":
+            raise ValueError
+        return "connected"
+    except Exception:
+        return "failed_clean" if cleanup(force_stop=True) else "recovery"
+
+
+def dispatch(args):
+    if not valid_args(args):
+        return "unavailable"
+    try:
+        with operation_lock():
+            if args[0] == "connect":
+                return connect(args[1])
+            if args[0] == "disconnect":
+                return "stopped" if cleanup() else "recovery"
+            return status()
+    except BlockingIOError:
+        return "busy"
+    except Exception:
+        return "recovery"
+
+
+def main():
+    args = sys.argv[1:]
+    if not valid_args(args) or not authorized_invocation(os.geteuid(), [], os.environ.get("PKEXEC_UID")):
+        return 2
+    os.umask(0o077)
+    code = dispatch(args)
+    print(json.dumps({"version": 1, "result": code if code in MESSAGES else "recovery"}))
+    return 0

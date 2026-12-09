@@ -1,0 +1,19 @@
+[Unit]
+Description=Experimental hide.me GUI private backend
+After=network-online.target
+
+[Service]
+Type=notify
+User=root
+Group=root
+RuntimeDirectory=hideme-gui-live
+RuntimeDirectoryMode=0700
+WorkingDirectory=/run/hideme-gui-live
+UMask=0077
+ExecStart=/usr/bin/hide.me --ca /usr/share/hide.me/CA.pem -t /etc/hide.me/accessToken.txt --caddr /run/hideme-gui-live/control.sock --cllbs=0 --rest-timeout=30s --kill-switch=true service
+Restart=no
+TimeoutStartSec=15
+TimeoutStopSec=75
+NoNewPrivileges=yes
+StandardOutput=null
+StandardError=null

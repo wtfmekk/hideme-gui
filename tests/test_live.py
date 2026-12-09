@@ -1,0 +1,117 @@
+import json
+import subprocess
+import unittest
+from unittest.mock import patch
+
+from hideme_gui import live_ops as o
+from hideme_gui import live_protocol as p
+from hideme_gui.live_client import decode_result
+from hideme_gui.preflight import KEYS
+
+STOPPED = ("inactive", "dead", 0)
+ACTIVE = ("active", "running", 123)
+CLEAR = {"token": "present_unverified", "checks": dict.fromkeys(KEYS, "clear")}
+
+
+class LiveTests(unittest.TestCase):
+    def test_allowlist(self):
+        for args in ([], ["connect"], ["connect", "evil.com"], ["disconnect", "free-us"],
+                     ["connect", "--help"], ["status", "extra"]):
+            self.assertFalse(p.valid_args(args))
+        self.assertTrue(p.valid_args(["connect", "free-us"]))
+        self.assertTrue(p.valid_args(["disconnect"]))
+
+    @patch.object(o, "unit_info", return_value=ACTIVE)
+    @patch.object(o, "systemctl")
+    def test_existing_unit_blocks(self, ctl, info):
+        self.assertEqual(o.connect("free-us"), "blocked")
+        ctl.assert_not_called()
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", return_value={"token": "missing", "checks": CLEAR["checks"]})
+    @patch.object(o, "systemctl")
+    def test_missing_token_blocks(self, ctl, snap, info):
+        self.assertEqual(o.connect("free-us"), "blocked")
+        ctl.assert_not_called()
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", return_value={"token": "present_unverified", "checks": dict(CLEAR["checks"], ipv4_routes="conflict")})
+    @patch.object(o, "systemctl")
+    def test_route_conflict_blocks(self, ctl, snap, info):
+        self.assertEqual(o.connect("free-us"), "blocked")
+        ctl.assert_not_called()
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", return_value=CLEAR)
+    @patch.object(o, "systemctl", return_value=subprocess.CompletedProcess([], 0))
+    @patch.object(o, "request", side_effect=["clean", True, "connected", "connected"])
+    def test_connection_sequence(self, request, ctl, snap, info):
+        self.assertEqual(o.connect("free-us"), "connected")
+        self.assertEqual([x.args for x in request.call_args_list],
+                         [("state",), ("configure", "free-us"), ("connect",), ("state",)])
+        ctl.assert_called_once_with("start", timeout=20)
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", return_value=CLEAR)
+    @patch.object(o, "systemctl", side_effect=subprocess.TimeoutExpired([], 20))
+    @patch.object(o, "cleanup", return_value=True)
+    def test_start_timeout_cleanup(self, cleanup, ctl, snap, info):
+        self.assertEqual(o.connect("free-us"), "failed_clean")
+        cleanup.assert_called_once_with(force_stop=True)
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", return_value=CLEAR)
+    @patch.object(o, "systemctl", return_value=subprocess.CompletedProcess([], 0))
+    @patch.object(o, "request", side_effect=TimeoutError)
+    @patch.object(o, "cleanup", return_value=False)
+    def test_unknown_cleanup(self, cleanup, req, ctl, snap, info):
+        self.assertEqual(o.connect("free-us"), "recovery")
+
+    @patch.object(o, "unit_info", side_effect=[ACTIVE, STOPPED])
+    @patch.object(o, "request", side_effect=TimeoutError)
+    @patch.object(o, "systemctl", return_value=subprocess.CompletedProcess([], 0))
+    @patch.object(o, "snapshot", return_value=CLEAR)
+    def test_destroy_timeout_stops_own_unit(self, snap, ctl, req, info):
+        self.assertTrue(o.cleanup())
+        ctl.assert_called_once_with("stop", timeout=85)
+        req.assert_called_once_with("destroy")
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", return_value={"token": "present_unverified", "checks": dict(CLEAR["checks"], ipv6_rules="unknown")})
+    @patch.object(o, "systemctl")
+    def test_cleanup_requires_kernel_checks(self, ctl, snap, info):
+        self.assertFalse(o.cleanup())
+        ctl.assert_not_called()
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", return_value=CLEAR)
+    def test_status_stopped(self, snap, info):
+        self.assertEqual(o.status(), "stopped")
+
+    @patch.object(o, "unit_info")
+    def test_request_rejects_arbitrary_path(self, info):
+        with self.assertRaises(ValueError):
+            o.request("token")
+        with self.assertRaises(ValueError):
+            o.request("configure", "evil.com")
+        info.assert_not_called()
+
+    @patch.object(o, "dispatch")
+    @patch.object(o.os, "geteuid", return_value=1000)
+    @patch.object(o.sys, "argv", ["live-helper", "connect", "free-us"])
+    def test_nonroot_denied(self, uid, dispatch):
+        self.assertEqual(o.main(), 2)
+        dispatch.assert_not_called()
+
+    def test_sanitized_reply(self):
+        self.assertEqual(decode_result(0, b'{"version":1,"result":"connected"}'), "connected")
+        self.assertEqual(decode_result(126, b"secret"), "denied")
+        self.assertEqual(decode_result(0, b'{"version":1,"result":"connected","token":"secret"}'), "unavailable")
+        self.assertEqual(decode_result(0, b'{"version":1,"result":"secret"}'), "unavailable")
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "systemctl", return_value=subprocess.CompletedProcess([], 0))
+    @patch.object(o, "snapshot", return_value=CLEAR)
+    def test_pending_start_reconciled_even_if_unit_appears_stopped(self, snap, ctl, info):
+        self.assertTrue(o.cleanup(force_stop=True))
+        ctl.assert_called_once_with("stop", timeout=85)

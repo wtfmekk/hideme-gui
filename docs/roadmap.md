@@ -33,7 +33,13 @@ Live authentication previously returned HTTP 401 or timed out. On 2026-12-10 the
 
 See [installation](installation.md), [security](security.md) and [privacy](privacy.md).
 
-## 0.0.6.dev2 (awaiting target validation)
+## 0.0.6.dev2 (target preflight validated)
 - Opt-in live preflight CLI and GUI; separate read-only PolicyKit helper.
 - Detect known table 55555 conflicts, official restart loops, hide.me processes and vpn interface before future live mutation. Fail closed on unknown diagnostics.
 - No actual connect controls yet. Next: independently verify clean state, installed authorization including cancellation and inactive sessions, design serialized backend ownership and timeout reconciliation, then add controlled live operations.
+
+## 0.0.6.dev3 (awaiting target validation)
+- User confirmed clear preflight before and after foreground connection and correct conflict detection during it.
+- Dedicated opt-in live controller, separate administrator action, protected socket and no systemd restart loop.
+- Manual status, connect and disconnect; bounded backend requests, cleanup verification and coarse terminal diagnostics.
+- Pending: installed authorization including cancellation/inactive sessions, controlled live success/failure, DNS restoration, independent IPv4/IPv6 traffic and leak tests. No claim of reliable VPN protection.

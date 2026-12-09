@@ -20,9 +20,14 @@ def main():
 
     # Strip our option before handing arguments to Qt.
     force_logs = "--simulation-logs" in sys.argv[1:]
-    args = [sys.argv[0], *(arg for arg in sys.argv[1:] if arg not in ("--simulation-logs", "--live-check"))]
+    args = [sys.argv[0], *(arg for arg in sys.argv[1:] if arg not in ("--simulation-logs", "--live-check", "--live"))]
     logger = terminal_logger(enabled=True if force_logs else None)
     app = QApplication(args)
+    if "--live" in sys.argv[1:]:
+        from .live_ui import build_window
+        window = build_window()
+        window.show()
+        return app.exec()
     if "--live-check" in sys.argv[1:]:
         from .live_check_ui import build_window
         window = build_window()

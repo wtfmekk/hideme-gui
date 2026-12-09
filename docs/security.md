@@ -31,3 +31,7 @@ v0.0.6 adds an unprivileged in-memory simulator only. No new root-side modules, 
 ## Read-only live preflight (0.0.6.dev2)
 
 A separate fixed-path PolicyKit action uses the same isolated launcher and active administrator authorization. It runs only fixed read-only local pgrep, systemctl list-units and numeric ip JSON queries with a minimal environment, no shell and bounded timeouts. The root helper checks token readiness without returning token contents. Output is limited to coarse clear/conflict/unknown checks and token readiness. There is no automatic route repair, backend start, configuration mutation or polling. This is a point-in-time diagnostic, not an authorization or leak-test result. Validate on target before using results in a mutation gate.
+
+## Experimental live control (0.0.6.dev3)
+
+The dedicated live helper is installed root-owned, isolated and separately authorized for active local administrators. It accepts only fixed status/disconnect and connect with an allowlisted free-server ID. It never accepts arbitrary systemd units, socket paths, URLs, configuration, credentials or shell commands. The dedicated systemd service has Restart=no and no boot enablement, a private runtime directory and no raw upstream logging to the journal. This is an experimental review boundary, not an independent security audit. The lock excludes only other cooperating live-helper calls; other root tools can race. Forced shutdown or external route changes may leave residue. GUI state is a snapshot, not continuous monitoring. No automatic leak checks or telemetry.

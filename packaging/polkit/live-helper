@@ -1,0 +1,45 @@
+#!/usr/bin/python3 -IS
+"""Root-side launcher; only import the explicitly packaged private modules."""
+import os
+import stat
+import sys
+
+PRIVATE = "/usr/lib/hideme-gui/private"
+
+
+def trusted_path(path, directory):
+    """Check each path component without following symlinks."""
+    current = "/"
+    parts = path.strip("/").split("/")
+    for i, part in enumerate(parts):
+        current = os.path.join(current, part)
+        info = os.lstat(current)
+        is_dir = i < len(parts) - 1 or directory
+        valid_type = stat.S_ISDIR(info.st_mode) if is_dir else stat.S_ISREG(info.st_mode)
+        if not valid_type or info.st_uid != 0 or info.st_mode & 0o022:
+            return False
+    return True
+
+
+def launch():
+    if os.geteuid() != 0 or len(sys.argv) not in (2, 3) or not sys.flags.isolated or not sys.flags.no_site:
+        return 2
+    try:
+        if not trusted_path("/usr/lib/hideme-gui/live-helper", False):
+            return 2
+        if not trusted_path(PRIVATE + "/hideme_gui", True):
+            return 2
+        for module in ("__init__.py", "backend.py", "privileged.py", "token_ops.py", "preflight.py", "live_ops.py", "live_protocol.py"):
+            if not trusted_path(PRIVATE + "/hideme_gui/" + module, False):
+                return 2
+        # No site initialization, editable installs or user module paths.
+        sys.path.insert(0, PRIVATE)
+        sys.dont_write_bytecode = True
+        from hideme_gui.live_ops import main
+        return main()
+    except Exception:
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(launch())
