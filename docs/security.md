@@ -15,3 +15,7 @@ The official backend must remain in a root-owned 0700 /run/hideme-dev directory.
 See [installation](installation.md) for the manual authorization checks. Offline tests do not prove installed file integrity, PolicyKit authorization, or leak protection. Verify package contents and ownership, real authorization and cancellation, inactive session behavior and the installed upstream API before enabling any write operation. A successful service status is not proof of VPN protection.
 
 No analytics, tracking, telemetry or automatic crash uploads. Local crash reporting remains confined to the unprivileged GUI. The upstream CLI and operating system may log independently.
+
+## Token-only authentication scope
+
+Use the upstream client's existing access-token file at /etc/hide.me/accessToken.txt. Do not implement username/password login, registration, or credential-based token generation in the current project. Future token readiness checks must return only coarse status, not token bytes, hashes or identifiers. Check ownership, file type and permissions before use; reject unsafe paths rather than silently changing them. A separately authorized optional token import can be considered after review; it must not expose the token in arguments, logs, crash reports, or status responses. Token presence does not prove validity. Account-free provisioning and free-tier acceptance in hide-client 0.9.14 remain unverified.
