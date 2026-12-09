@@ -16,7 +16,8 @@ from contextlib import contextmanager
 
 from .backend import UnixHTTPConnection, MAX_RESPONSE, parse_state
 from .privileged import authorized_invocation, check_socket
-from .preflight import snapshot, ENV
+from .preflight import snapshot, ENV, KEYS
+from . import dns_guard
 from .live_protocol import HOSTS, valid_args, MESSAGES
 
 UNIT = "hideme-gui-live.service"
@@ -50,7 +51,8 @@ def stopped(info):
 
 
 def clear_routes(snap):
-    return all(value == "clear" for value in snap["checks"].values())
+    return set(snap["checks"]) == set(KEYS) and all(
+        value == "clear" for value in snap["checks"].values())
 
 
 @contextmanager
@@ -124,7 +126,9 @@ def request(operation, host=None):
 def status():
     info = unit_info()
     if stopped(info):
-        return "stopped" if clear_routes(snapshot()) else "recovery"
+        if not clear_routes(snapshot()):
+            return "recovery"
+        return "dns_recovery" if dns_guard.pending() else "stopped"
     if info[0] == "active" and request("state") == "connected":
         return "connected"
     return "recovery"
@@ -140,10 +144,29 @@ def cleanup(force_stop=False):
             except Exception:
                 pass  # Lost reply / busy upstream; service shutdown is the fallback.
         if force_stop or not stopped(info):
-            systemctl("stop", timeout=85)
-        return stopped(unit_info()) and clear_routes(snapshot())
+            if systemctl("stop", timeout=85).returncode != 0:
+                return False
+        final = unit_info()
+        if not stopped(final) or not clear_routes(snapshot()):
+            return False
+        if final[0] == "failed":
+            if systemctl("reset-failed").returncode != 0:
+                return False
+            return stopped(unit_info())
+        return True
     except Exception:
         return False
+
+
+def finish_cleanup(failed=False):
+    if not cleanup(force_stop=failed):
+        return "recovery"
+    dns = dns_guard.verify_and_clear()
+    if dns == "match":
+        return "failed_dns_verified" if failed else "stopped_dns_verified"
+    if dns == "absent":
+        return "failed_clean" if failed else "stopped"
+    return "dns_recovery"
 
 
 def connect(host):
@@ -155,6 +178,11 @@ def connect(host):
     snap = snapshot()
     if snap["token"] != "present_unverified" or not clear_routes(snap):
         return "blocked"
+    try:
+        if not dns_guard.prepare():
+            return "dns_recovery"
+    except (OSError, ValueError):
+        return "dns_recovery"
     # After start is attempted, always reconcile on failure, even if start
     # returned an error or timed out. No automatic retry / token renewal.
     try:
@@ -167,7 +195,7 @@ def connect(host):
             raise ValueError
         return "connected"
     except Exception:
-        return "failed_clean" if cleanup(force_stop=True) else "recovery"
+        return finish_cleanup(failed=True)
 
 
 def dispatch(args):
@@ -178,7 +206,7 @@ def dispatch(args):
             if args[0] == "connect":
                 return connect(args[1])
             if args[0] == "disconnect":
-                return "stopped" if cleanup() else "recovery"
+                return finish_cleanup()
             return status()
     except BlockingIOError:
         return "busy"

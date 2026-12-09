@@ -40,3 +40,5 @@ After installing the reviewed package, use `hideme-gui-preflight` in a terminal 
 ## Experimental live controller
 
 After reviewing/installing the development package, launch `hideme-gui --live`. Use Check status before Connect, then Disconnect/recovery. Every action requires administrator authorization. The normal GUI remains a simulation. Read [connection workflow](docs/connections.md) before testing; a live tunnel may interrupt your internet and leak tests are pending.
+
+Dev4 adds passive local observations and DNS-content restoration checks. The GUI does not need repeated administrator prompts for monitoring; explicit mutations still require authorization. See the [connection workflow](docs/connections.md) for limitations and recovery.

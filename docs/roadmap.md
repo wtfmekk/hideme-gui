@@ -38,8 +38,15 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - Detect known table 55555 conflicts, official restart loops, hide.me processes and vpn interface before future live mutation. Fail closed on unknown diagnostics.
 - No actual connect controls yet. Next: independently verify clean state, installed authorization including cancellation and inactive sessions, design serialized backend ownership and timeout reconciliation, then add controlled live operations.
 
-## 0.0.6.dev3 (awaiting target validation)
+## 0.0.6.dev3 (normal connection workflow validated)
 - User confirmed clear preflight before and after foreground connection and correct conflict detection during it.
 - Dedicated opt-in live controller, separate administrator action, protected socket and no systemd restart loop.
 - Manual status, connect and disconnect; bounded backend requests, cleanup verification and coarse terminal diagnostics.
 - Pending: installed authorization including cancellation/inactive sessions, controlled live success/failure, DNS restoration, independent IPv4/IPv6 traffic and leak tests. No claim of reliable VPN protection.
+
+- User verified actual GUI connection and disconnection, administrator denial, IPv4/IPv6 external traffic via vpn, original IPv4 and resolver file contents restoration, and known routing cleanup. Unexpected failures and leaks remain unverified.
+
+## 0.0.6.dev4 (awaiting target validation)
+- Unprivileged passive monitoring, observed routed time, interface counters and recovery latch.
+- Root-side DNS fingerprint comparison and conservative failure reconciliation.
+- No automatic repair/reconnect; fault injection and leak validation still required.

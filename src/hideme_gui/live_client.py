@@ -37,4 +37,4 @@ def main():
     except OSError:
         code = "unavailable"
     print("[LIVE] " + MESSAGES[code])
-    return 0 if code in ("connected", "stopped") else 1
+    return 0 if code in ("connected", "stopped", "stopped_dns_verified") else 1

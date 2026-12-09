@@ -10,6 +10,9 @@ HOSTS = frozenset(host for _, host in SERVERS)
 MESSAGES = {
     "connected": "Backend reports connected. Traffic and leak protection not verified.",
     "stopped": "Managed backend stopped; known hide.me routing checks clear. DNS not verified.",
+    "stopped_dns_verified": "Managed backend stopped; known routes clear and resolver file contents restored.",
+    "failed_dns_verified": "Connection failed; known routes clear and resolver file contents restored.",
+    "dns_recovery": "DNS baseline unresolved or unavailable. Run Disconnect/recovery; inspect DNS before reconnecting.",
     "blocked": "Preflight blocked. Check token, competing VPN processes and routing.",
     "failed_clean": "Connection failed; backend stopped and known routing checks clear.",
     "recovery": "State or cleanup uncertain. Use Disconnect/recovery and inspect preflight.",

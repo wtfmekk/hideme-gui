@@ -14,6 +14,12 @@ CLEAR = {"token": "present_unverified", "checks": dict.fromkeys(KEYS, "clear")}
 
 
 class LiveTests(unittest.TestCase):
+    def setUp(self):
+        for name, value in (("prepare", True), ("pending", False), ("verify_and_clear", "absent")):
+            mocked = patch.object(o.dns_guard, name, return_value=value)
+            mocked.start()
+            self.addCleanup(mocked.stop)
+
     def test_allowlist(self):
         for args in ([], ["connect"], ["connect", "evil.com"], ["disconnect", "free-us"],
                      ["connect", "--help"], ["status", "extra"]):
@@ -115,3 +121,40 @@ class LiveTests(unittest.TestCase):
     def test_pending_start_reconciled_even_if_unit_appears_stopped(self, snap, ctl, info):
         self.assertTrue(o.cleanup(force_stop=True))
         ctl.assert_called_once_with("stop", timeout=85)
+
+    @patch.object(o, "cleanup", return_value=True)
+    def test_dns_mismatch_blocks(self, cleanup):
+        o.dns_guard.verify_and_clear.return_value = "mismatch"
+        self.assertEqual(o.finish_cleanup(), "dns_recovery")
+
+    @patch.object(o, "cleanup", return_value=True)
+    def test_dns_match_verified(self, cleanup):
+        o.dns_guard.verify_and_clear.return_value = "match"
+        self.assertEqual(o.finish_cleanup(), "stopped_dns_verified")
+        self.assertEqual(o.finish_cleanup(failed=True), "failed_dns_verified")
+
+    @patch.object(o, "cleanup", return_value=False)
+    def test_dns_not_cleared_if_routes_uncertain(self, cleanup):
+        self.assertEqual(o.finish_cleanup(), "recovery")
+        o.dns_guard.verify_and_clear.assert_not_called()
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", return_value=CLEAR)
+    @patch.object(o, "systemctl")
+    def test_pending_dns_blocks_start(self, ctl, snap, info):
+        o.dns_guard.prepare.return_value = False
+        self.assertEqual(o.connect("free-us"), "dns_recovery")
+        ctl.assert_not_called()
+
+    @patch.object(o, "unit_info", return_value=ACTIVE)
+    @patch.object(o, "request", return_value="clean")
+    @patch.object(o, "systemctl", return_value=subprocess.CompletedProcess([], 1))
+    def test_stop_failure_not_clean(self, ctl, req, info):
+        self.assertFalse(o.cleanup())
+
+    @patch.object(o, "unit_info", side_effect=[("failed", "failed", 0), ("failed", "failed", 0), STOPPED])
+    @patch.object(o, "systemctl", return_value=subprocess.CompletedProcess([], 0))
+    @patch.object(o, "snapshot", return_value=CLEAR)
+    def test_reset_failed_only_after_clear(self, snap, ctl, info):
+        self.assertTrue(o.cleanup())
+        ctl.assert_called_once_with("reset-failed")
