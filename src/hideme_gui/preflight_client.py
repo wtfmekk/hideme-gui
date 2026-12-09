@@ -3,6 +3,8 @@ import json
 import os
 import subprocess
 
+from .monitor import switch_guard_pending
+
 COMMAND = ("/usr/bin/pkexec", "/usr/lib/hideme-gui/preflight-helper")
 LABELS = {
     "processes": "hide.me processes", "units": "Official systemd instances",
@@ -66,4 +68,11 @@ def main():
         print("Preflight unavailable or invalid response.")
         return 1
     print(summary(obj))
+    try:
+        if switch_guard_pending():
+            print("Switch guard journal present; explicit Disconnect/recovery required.")
+            return 1
+    except OSError:
+        print("Switch guard journal unavailable; preflight blocked.")
+        return 1
     return 0 if ready(obj) else 1

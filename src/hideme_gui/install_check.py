@@ -4,6 +4,7 @@ import stat
 from pathlib import Path
 
 FILES = {
+    "/usr/lib/hideme-gui/private/hideme_gui/switch_guard.py": 0o644,
     "/usr/lib/hideme-gui/app/hideme_gui/session_stats.py": 0o644,
     "/usr/lib/hideme-gui/private/hideme_gui/recovery.py": 0o644,
     "/usr/bin/hideme-gui-leak-check": 0o755,

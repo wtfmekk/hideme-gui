@@ -10,7 +10,7 @@ from .session_stats import SessionStats, RequestedServer, Reading, format_readin
 
 MONITOR = "/usr/bin/hideme-gui-monitor"
 CLEAN_RESULTS = frozenset(("stopped", "stopped_dns_verified", "failed_clean", "failed_dns_verified")) | CANCEL_RESULTS
-RECOVERY_RESULTS = frozenset(("recovery", "dns_recovery", "unavailable", "busy", "switch_new_blocked"))
+RECOVERY_RESULTS = frozenset(("recovery", "dns_recovery", "unavailable", "busy", "switch_new_blocked", "switch_guard_recovery", "switch_cancelled_held", "switch_failed_held"))
 
 
 class ObservationGate:
@@ -280,7 +280,7 @@ def build_window():
 
     def pause_observations():
         generation[0] += 1
-        status.setText(("Switching servers; VPN protection may be interrupted." if operation[0] == "switch"
+        status.setText(("Experimental guarded switch; traffic protection unverified." if operation[0] == "switch"
                         else "Local monitoring paused during authorized operation.") +
                        ("\nRecovery required before another connection." if recovery[0] else ""))
         session.reset()

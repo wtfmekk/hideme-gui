@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import subprocess
 
+from .live_protocol import SWITCH_MARKER
+
 ENV = {"PATH": "/usr/bin", "LANG": "C", "LC_ALL": "C"}
 UNIT = "hideme-gui-live.service"
 MESSAGES = {
@@ -56,8 +58,16 @@ def table_known(item):
     raise ValueError
 
 
+def switch_guard_pending():
+    try:
+        Path(SWITCH_MARKER).lstat()
+        return True
+    except FileNotFoundError:
+        return False
+
+
 def residue():
-    checks = []
+    checks = [switch_guard_pending()]
     for family in ("-4", "-6"):
         for args in (("rule", "show"), ("route", "show", "table", "all")):
             entries = ip(family, *args)

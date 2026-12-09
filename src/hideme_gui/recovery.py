@@ -15,6 +15,7 @@ import secrets
 import stat
 
 from . import dns_guard, preflight
+from .live_protocol import SWITCH_MARK
 
 JOURNAL = Path("/run/hideme-gui-controller/recovery.json")
 LIMIT = 4 * 1024 * 1024
@@ -142,13 +143,36 @@ def link():
     return {"index": item["ifindex"], "alias": item.get("ifalias", "")}
 
 
+def numeric_mark(value):
+    if type(value) is int:
+        return value
+    if isinstance(value, str) and re.fullmatch(r"(?:0x[0-9a-fA-F]+|[0-9]+)", value):
+        return int(value, 16 if value.startswith("0x") else 10)
+    raise ValueError
+
+
+def marked_rule(item):
+    try:
+        return ("not" in item and (item["not"] is None or item["not"] is True)
+                and numeric_mark(item.get("fwmark")) == SWITCH_MARK
+                and numeric_mark(item.get("fwmask", 0xffffffff)) == 0xffffffff)
+    except ValueError:
+        return False
+
+
 def rule_args(family, item):
-    # Upstream v0.9.14 defaults: from all, table 55555, priority 10, mark 0.
-    if (set(item) - {"priority", "src", "dst", "table", "protocol", "flags"}
+    # Accept the original unmarked rule and the exact VM-only reserved mark.
+    if (set(item) - {"priority", "src", "dst", "table", "protocol", "flags",
+                    "not", "fwmark", "fwmask"}
             or item.get("priority") != 10 or item.get("src", "all") != "all"
             or item.get("dst", "all") != "all" or item.get("flags", []) != []
             or item.get("table") not in (55555, "55555")):
         raise ValueError
+    if {"not", "fwmark", "fwmask"} & set(item):
+        if not marked_rule(item):
+            raise ValueError
+        return (family, "rule", "del", "priority", "10", "not", "from", "all",
+                "fwmark", hex(SWITCH_MARK) + "/0xffffffff", "table", "55555")
     return (family, "rule", "del", "priority", "10", "from", "all", "table", "55555")
 
 

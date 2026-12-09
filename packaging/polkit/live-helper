@@ -29,7 +29,7 @@ def launch():
             return 2
         if not trusted_path(PRIVATE + "/hideme_gui", True):
             return 2
-        for module in ("__init__.py", "backend.py", "privileged.py", "token_ops.py", "preflight.py", "live_ops.py", "live_protocol.py", "dns_guard.py", "recovery.py"):
+        for module in ("__init__.py", "backend.py", "privileged.py", "token_ops.py", "preflight.py", "live_ops.py", "live_protocol.py", "dns_guard.py", "recovery.py", "switch_guard.py"):
             if not trusted_path(PRIVATE + "/hideme_gui/" + module, False):
                 return 2
         # No site initialization, editable installs or user module paths.

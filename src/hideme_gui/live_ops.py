@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from .backend import UnixHTTPConnection, MAX_RESPONSE, parse_state
 from .privileged import authorized_invocation, check_socket
 from .preflight import snapshot, ENV, KEYS
-from . import dns_guard, recovery
+from . import dns_guard, recovery, switch_guard
 from .live_protocol import HOSTS, valid_args, MESSAGES, progress_frame, CANCEL_BYTE
 
 UNIT = "hideme-gui-live.service"
@@ -313,13 +313,11 @@ def connect(host):
 
 
 def switch(host):
-    """One lock and authorization span graceful teardown and fresh connect.
-
-    No automatic repair, retry, seamless handoff, or promise of protection
-    during the deliberate disconnected interval.
-    """
+    """VM-only guarded switch; retain independent guard until explicit disconnect."""
     if host not in HOSTS:
         return "blocked"
+    if not switch_guard.lab_enabled():
+        return "switch_lab_required"
     emit_progress("switch_check")
     info = unit_info()
     if info[0:2] != ("active", "running") or info[2] <= 0:
@@ -340,22 +338,38 @@ def switch(host):
         return "recovery"
     if cancel_requested():
         return "switch_cancelled_unchanged"
+    if not switch_guard.marked_transport():
+        return "switch_guard_recovery" if switch_guard.pending() else "switch_guard_unavailable"
+    emit_progress("switch_guard")
+    if not switch_guard.ensure():
+        return "switch_guard_recovery" if switch_guard.pending() else "switch_guard_unavailable"
+    # Guard is verified before teardown. It is independent of the backend
+    # and deliberately survives every later result.
+    if cancel_requested():
+        return "switch_cancelled_unchanged"
+    if unit_info() != info or not switch_guard.verified():
+        return "switch_guard_recovery"
     result = finish_cleanup(switching=True)
-    if result != "stopped_dns_verified":
-        return result if result in ("recovery", "dns_recovery") else "recovery"
-    if recovery.pending() or dns_guard.pending():
-        return "dns_recovery"
+    if result != "stopped_dns_verified" or recovery.pending() or dns_guard.pending():
+        return "switch_guard_recovery"
+    if not switch_guard.verified():
+        return "switch_guard_recovery"
     emit_progress("switch_gap")
     if cancel_requested():
-        return "switch_cancelled_disconnected"
+        return "switch_cancelled_held"
     result = connect(host)
-    if result == "cancelled_before_start":
-        return "switch_cancelled_disconnected"
-    if result == "blocked":
-        return "switch_new_blocked"
-    if result == "failed_clean":
-        return "dns_recovery"
-    return result
+    if not switch_guard.verified():
+        return "switch_guard_recovery"
+    if result == "connected":
+        if not switch_guard.marked_transport():
+            return "switch_guard_recovery"
+        emit_progress("switch_guard_retained")
+        return "connected"
+    if result in ("cancelled_before_start", "cancelled_dns_verified"):
+        return "switch_cancelled_held"
+    if result in ("recovery", "dns_recovery", "failed_clean", "blocked"):
+        return "switch_guard_recovery"
+    return "switch_failed_held"
 
 
 def test_hold():
@@ -377,22 +391,43 @@ def test_hold():
     return "recovery"
 
 
+def explicit_disconnect():
+    result = finish_cleanup()
+    if not switch_guard.pending():
+        return result
+    if result not in ("stopped", "stopped_dns_verified"):
+        return "switch_guard_recovery"
+    if recovery.pending() or dns_guard.pending() or not stopped(unit_info()) or not clear_routes(snapshot()):
+        return "switch_guard_recovery"
+    emit_progress("switch_guard_release")
+    if not switch_guard.release():
+        return "switch_guard_recovery"
+    return result
+
+
 def dispatch(args):
     if not valid_args(args):
         return "unavailable"
     try:
         with operation_lock():
             if args[0] == "connect":
+                if switch_guard.pending():
+                    return "switch_guard_recovery"
                 return connect(args[1])
             if args[0] == "switch":
                 return switch(args[1])
             if args[0] == "disconnect":
-                return finish_cleanup()
+                return explicit_disconnect()
             if args[0] == "test-hold":
+                if switch_guard.pending():
+                    return "switch_guard_recovery"
                 emit_progress("hold")
                 return test_hold()
             emit_progress("status")
-            return status()
+            result = status()
+            if switch_guard.pending() and (result != "connected" or not switch_guard.verified()):
+                return "switch_guard_recovery"
+            return result
     except BlockingIOError:
         return "busy"
     except Exception:

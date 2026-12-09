@@ -133,5 +133,7 @@ def main():
         return 2
     for label, outcome in snapshot().items():
         print(f"{label}: {outcome}")
+    marker = safe(lambda: "present" if monitor.switch_guard_pending() else "absent")
+    print("Experimental switch guard journal: " + marker + " (not a firewall verification)")
     print("Local route observations only. No packets sent; not a leak-test pass.")
     return 0

@@ -2,14 +2,14 @@
 # Review the PKGBUILD and source before installing; do not run makepkg as root.
 pkgname=hideme-gui-dev
 pkgver=0.0.7.dev1
-pkgrel=4
+pkgrel=5
 pkgdesc='Unofficial hide.me mock GUI and experimental live controller'
 arch=('any')
 url='https://github.com/wtfmekk/hideme-gui'
 # No project license has been selected yet; local testing only.
 depends=('python' 'pyside6' 'polkit' 'iproute2' 'procps-ng' 'systemd')
 makedepends=('git')
-optdepends=('hide-client: official VPN backend for live read-only diagnostics')
+optdepends=('hide-client: official VPN backend' 'nftables: VM-only guarded switch test' 'wireguard-tools: VM-only marked transport verification')
 source=()
 
 prepare() {
@@ -34,7 +34,7 @@ package() {
     for module in __init__.py __main__.py backend.py mock.py crash.py helper_client.py diagnostics.py install_check.py token_client.py workflow.py simulation.py simulation_log.py preflight_client.py live_check_ui.py live_ui.py live_client.py live_protocol.py monitor.py leak_check.py session_stats.py; do
         install -Dm644 "src/hideme_gui/$module" "$app/$module"
     done
-    for module in __init__.py backend.py privileged.py token_ops.py preflight.py live_ops.py live_protocol.py dns_guard.py recovery.py; do
+    for module in __init__.py backend.py privileged.py token_ops.py preflight.py live_ops.py live_protocol.py dns_guard.py recovery.py switch_guard.py; do
         install -Dm644 "src/hideme_gui/$module" "$private/$module"
     done
     install -Dm755 packaging/polkit/live-helper "$pkgdir/usr/lib/hideme-gui/live-helper"
@@ -55,7 +55,7 @@ package() {
     install -Dm755 packaging/bin/hideme-gui-status "$pkgdir/usr/bin/hideme-gui-status"
     install -Dm755 packaging/bin/hideme-gui-check "$pkgdir/usr/bin/hideme-gui-check"
     install -Dm644 packaging/hideme-gui.desktop "$pkgdir/usr/share/applications/hideme-gui.desktop"
-    for module in privacy security installation tokens connections validation; do
+    for module in privacy security installation tokens connections validation guarded-switch-lab; do
         install -Dm644 "docs/$module.md" "$pkgdir/usr/share/doc/hideme-gui/$module.md"
     done
 }

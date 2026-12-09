@@ -110,3 +110,12 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 ## 0.0.7.dev1-4 (GUI authorization continuity; awaiting validation)
 - Keep passive monitor and existing session display active during authorization and read-only stages. Lock operation controls independently. Pause only on stages that may mutate networking; explicit unchanged results preserve current observations, including any recovery warning, instead of reconstructing a connection from stale values.
 - No root helper, networking, authorization policy, recovery or cancellation protocol changes. Fail-closed server switching remains a separate unresolved design/validation task. Do not treat this display fix as leak protection.
+
+## 0.0.7.dev1-4 target results
+- User confirmed session duration, rates and byte counters reset only on successful switching, not on authorization denial. Current session remains active during denied authorization. No packet-level conclusion from display validation.
+
+## 0.0.7.dev1-5 (guarded switching candidate; VM-only, awaiting validation)
+- Reviewed upstream v0.9.14 routed hold, direct throw-route exceptions, mark option and stale endpoint fallback. Retained hold alone does not satisfy a strict fail-closed requirement.
+- Default switching disabled; explicit root-owned VM gate, exact marked transport checks and optional nftables/wireguard-tools prerequisites.
+- Independent tagged dual-stack nftables output/postrouting guard installed and structurally verified before teardown; retained after success, cancellation, failure and until explicit verified disconnect. No rule flush; modified/foreign tables are not removed.
+- Normal connections remain unchanged unless the operator explicitly configures the marked backend in a VM. Full packet-level validation, mark/bypass limitations, timeout, crash and cleanup tests remain outstanding. See guarded-switch-lab.md; no main-host activation or alpha protection claim.

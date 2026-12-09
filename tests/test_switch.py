@@ -15,6 +15,12 @@ class SwitchTests(unittest.TestCase):
     def setUp(self):
         stack = ExitStack()
         self.addCleanup(stack.close)
+        self.lab = stack.enter_context(patch.object(o.switch_guard, "lab_enabled", return_value=True))
+        self.marked = stack.enter_context(patch.object(o.switch_guard, "marked_transport", return_value=True))
+        self.ensure = stack.enter_context(patch.object(o.switch_guard, "ensure", return_value=True))
+        self.verified = stack.enter_context(patch.object(o.switch_guard, "verified", return_value=True))
+        self.guard_pending = stack.enter_context(patch.object(o.switch_guard, "pending", return_value=True))
+        self.release = stack.enter_context(patch.object(o.switch_guard, "release", return_value=True))
         self.info = stack.enter_context(patch.object(o, "unit_info", return_value=ACTIVE))
         self.request = stack.enter_context(patch.object(o, "request", return_value="connected"))
         self.dns = stack.enter_context(patch.object(o.dns_guard, "pending", side_effect=[True, False]))
@@ -29,12 +35,15 @@ class SwitchTests(unittest.TestCase):
 
     def test_switch_sequence(self):
         order = []
+        self.ensure.side_effect = lambda: order.append("guard") or True
         self.finish.side_effect = lambda **kwargs: order.append("cleanup") or "stopped_dns_verified"
         self.connect.side_effect = lambda host: order.append(host) or "connected"
         self.assertEqual(o.switch("free-de"), "connected")
-        self.assertEqual(order, ["cleanup", "free-de"])
+        self.assertEqual(order, ["guard", "cleanup", "free-de"])
+        self.release.assert_not_called()
         self.finish.assert_called_once_with(switching=True)
-        self.assertEqual(self.emit.call_args_list, [call("switch_check"), call("switch_gap")])
+        self.assertEqual(self.emit.call_args_list, [call("switch_check"), call("switch_guard"),
+                                                    call("switch_gap"), call("switch_guard_retained")])
 
     def test_invalid_host_does_not_touch_backend(self):
         self.assertEqual(o.switch("evil.com"), "blocked")
@@ -82,8 +91,8 @@ class SwitchTests(unittest.TestCase):
         self.connect.assert_not_called()
 
     def test_cancel_during_old_cleanup(self):
-        self.cancel.side_effect = [False, True]
-        self.assertEqual(o.switch("free-de"), "switch_cancelled_disconnected")
+        self.cancel.side_effect = [False, False, True]
+        self.assertEqual(o.switch("free-de"), "switch_cancelled_held")
         self.finish.assert_called_once()
         self.connect.assert_not_called()
 
@@ -91,30 +100,107 @@ class SwitchTests(unittest.TestCase):
         for result in ("recovery", "dns_recovery", "stopped"):
             self.dns.side_effect = [True]
             self.finish.return_value = result
-            self.assertEqual(o.switch("free-de"), result if result != "stopped" else "recovery")
+            self.assertEqual(o.switch("free-de"), "switch_guard_recovery")
         self.connect.assert_not_called()
 
     def test_pending_journal_blocks_new_connect(self):
         self.pending.return_value = True
-        self.assertEqual(o.switch("free-de"), "dns_recovery")
+        self.assertEqual(o.switch("free-de"), "switch_guard_recovery")
         self.connect.assert_not_called()
 
     def test_cancel_during_new_preflight(self):
         self.connect.return_value = "cancelled_before_start"
-        self.assertEqual(o.switch("free-de"), "switch_cancelled_disconnected")
+        self.assertEqual(o.switch("free-de"), "switch_cancelled_held")
 
     def test_new_preflight_blocked_requires_recovery(self):
         self.connect.return_value = "blocked"
-        self.assertEqual(o.switch("free-de"), "switch_new_blocked")
+        self.assertEqual(o.switch("free-de"), "switch_guard_recovery")
 
     def test_new_failure_without_dns_verification(self):
         self.connect.return_value = "failed_clean"
-        self.assertEqual(o.switch("free-de"), "dns_recovery")
+        self.assertEqual(o.switch("free-de"), "switch_guard_recovery")
 
     def test_new_verified_failure_not_retried(self):
         self.connect.return_value = "failed_at_connect"
-        self.assertEqual(o.switch("free-de"), "failed_at_connect")
+        self.assertEqual(o.switch("free-de"), "switch_failed_held")
+        self.release.assert_not_called()
         self.connect.assert_called_once_with("free-de")
+
+
+    def test_default_lab_disabled(self):
+        self.lab.return_value = False
+        self.assertEqual(o.switch("free-de"), "switch_lab_required")
+        self.info.assert_not_called()
+        self.ensure.assert_not_called()
+        self.finish.assert_not_called()
+
+    def test_unmarked_transport_never_tears_down(self):
+        self.marked.return_value = False
+        self.guard_pending.return_value = False
+        self.assertEqual(o.switch("free-de"), "switch_guard_unavailable")
+        self.ensure.assert_not_called()
+        self.finish.assert_not_called()
+
+    def test_guard_apply_failure_never_tears_down(self):
+        self.ensure.return_value = False
+        self.assertEqual(o.switch("free-de"), "switch_guard_recovery")
+        self.finish.assert_not_called()
+        self.release.assert_not_called()
+
+    def test_guard_lost_before_teardown(self):
+        self.verified.return_value = False
+        self.assertEqual(o.switch("free-de"), "switch_guard_recovery")
+        self.finish.assert_not_called()
+
+    def test_guard_lost_in_gap_no_new_connect(self):
+        self.verified.side_effect = [True, False]
+        self.assertEqual(o.switch("free-de"), "switch_guard_recovery")
+        self.connect.assert_not_called()
+
+    def test_guard_lost_after_connect_no_success_claim(self):
+        self.verified.side_effect = [True, True, False]
+        self.assertEqual(o.switch("free-de"), "switch_guard_recovery")
+        self.release.assert_not_called()
+
+    def test_cancel_after_guard_install_before_teardown(self):
+        self.cancel.side_effect = [False, True]
+        self.assertEqual(o.switch("free-de"), "switch_cancelled_unchanged")
+        self.finish.assert_not_called()
+        self.release.assert_not_called()
+
+    def test_cancel_during_new_connect_retains_guard(self):
+        self.connect.return_value = "cancelled_dns_verified"
+        self.assertEqual(o.switch("free-de"), "switch_cancelled_held")
+        self.release.assert_not_called()
+
+    def test_new_transport_not_marked(self):
+        self.marked.side_effect = [True, False]
+        self.assertEqual(o.switch("free-de"), "switch_guard_recovery")
+        self.release.assert_not_called()
+
+    def test_explicit_disconnect_releases_after_cleanup(self):
+        self.dns.side_effect = [False]
+        self.info.return_value = ("inactive", "dead", 0)
+        self.snapshot.return_value = {"checks": dict.fromkeys(o.KEYS, "clear")}
+        self.assertEqual(o.explicit_disconnect(), "stopped_dns_verified")
+        self.release.assert_called_once_with()
+
+    def test_explicit_disconnect_cleanup_failure_retains_guard(self):
+        self.finish.return_value = "dns_recovery"
+        self.assertEqual(o.explicit_disconnect(), "switch_guard_recovery")
+        self.release.assert_not_called()
+
+    def test_explicit_disconnect_release_failure(self):
+        self.dns.side_effect = [False]
+        self.info.return_value = ("inactive", "dead", 0)
+        self.snapshot.return_value = {"checks": dict.fromkeys(o.KEYS, "clear")}
+        self.release.return_value = False
+        self.assertEqual(o.explicit_disconnect(), "switch_guard_recovery")
+
+    @patch.object(o, "operation_lock")
+    def test_ordinary_connect_blocked_by_guard_marker(self, lock):
+        self.assertEqual(o.dispatch(["connect", "free-us"]), "switch_guard_recovery")
+        self.connect.assert_not_called()
 
 
 class SwitchProtocolTests(unittest.TestCase):

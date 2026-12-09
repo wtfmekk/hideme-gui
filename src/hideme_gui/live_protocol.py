@@ -7,10 +7,18 @@ SERVERS = (
     ("United Kingdom", "free-uk"), ("United States", "free-us"),
 )
 HOSTS = frozenset(host for _, host in SERVERS)
+# Reserved for the explicitly enabled VM-only switch transport.
+SWITCH_MARK = 0x484d4755
+SWITCH_MARKER = "/run/hideme-gui-switch-guard"
 MESSAGES = {
     "hold_routed": "Lab hold: backend reports routed, not connected. Internet may be blocked. Run disconnect after testing.",
     "hold_blocked": "Lab hold requires a connected dedicated backend with a pending DNS baseline.",
     "connected": "Backend reports connected. Traffic and leak protection not verified.",
+    "switch_lab_required": "Server switching disabled until the experimental egress guard is enabled and validated in a disposable VM.",
+    "switch_guard_unavailable": "Guard prerequisites not met. Previous connection was not disconnected.",
+    "switch_guard_recovery": "Switch guard or cleanup uncertain. Do not assume protection. Use Disconnect / recovery; do not flush firewall rules.",
+    "switch_cancelled_held": "Switch cancelled; experimental egress guard retained. Use Disconnect / recovery to restore ordinary networking.",
+    "switch_failed_held": "New connection failed; experimental egress guard retained. Use Disconnect / recovery to restore ordinary networking.",
     "switch_cancelled_unchanged": "Server switch cancelled before disconnecting; previous backend still reports connected.",
     "switch_cancelled_disconnected": "Server switch cancelled after disconnecting; known routes clear and resolver file contents restored.",
     "switch_token_missing": "Server switch blocked: token unavailable. Previous backend was not disconnected.",
@@ -70,8 +78,11 @@ def parse_reply(raw):
 # single final JSON result on stdout remains the authority for state changes.
 PROGRESS_MESSAGES = {
     "switch_check": "Checking current managed connection before switching…",
-    "switch_shutdown": "Disconnecting current server; VPN protection may be interrupted…",
-    "switch_gap": "Previous server disconnected; preparing new connection (VPN protection interrupted)…",
+    "switch_guard": "Installing or verifying experimental dual-stack egress guard…",
+    "switch_shutdown": "Disconnecting current server with experimental guard retained…",
+    "switch_gap": "Previous server disconnected; guard retained while preparing new connection…",
+    "switch_guard_retained": "New backend reports connected; experimental guard retained…",
+    "switch_guard_release": "Explicit disconnect: verifying and releasing owned switch guard…",
     "preflight": "Checking network configuration and token readiness…",
     "prepare": "Preparing recovery journal and DNS baseline…",
     "start": "Starting VPN backend…",
@@ -139,12 +150,12 @@ class ProgressReader:
 # No path, PID, signal, credential or extra privileged operation is accepted.
 CANCEL_BYTE = b"C"
 CANCEL_RESULTS = frozenset(("cancelled_before_start", "cancelled_dns_verified", "switch_cancelled_disconnected"))
-SWITCH_UNCHANGED_RESULTS = frozenset(("switch_cancelled_unchanged", "switch_token_missing", "denied"))
-SWITCH_WARNING = ("Switching disconnects the current VPN before connecting to the next server. "
-                  "Internet traffic may use your ordinary connection during the transition, "
-                  "or remain unprotected if the new connection fails or is cancelled. "
+SWITCH_UNCHANGED_RESULTS = frozenset(("switch_cancelled_unchanged", "switch_token_missing", "switch_lab_required", "switch_guard_unavailable", "denied"))
+SWITCH_WARNING = ("Experimental VM-only guarded switching can interrupt all Internet and LAN IP traffic. "
+                  "The guard remains until explicit Disconnect / recovery; packet protection is not validated. "
+                  "Switching is disabled unless the lab prerequisites are met. "
                   "Continue switching?")
-CANCELLABLE_STAGES = frozenset(("switch_check", "switch_shutdown", "switch_gap",
+CANCELLABLE_STAGES = frozenset(("switch_check", "switch_guard", "switch_shutdown", "switch_gap",
                                 "preflight", "prepare", "start", "initial_state",
                                 "configure", "connect", "connected_state", "journal"))
 
