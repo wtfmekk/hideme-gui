@@ -18,7 +18,7 @@
 - No live connect, disconnect, or routing mutation adapter. See [connections](connections.md).
 
 - v0.0.6 simulation reported working by user; full test output not provided.
-- v0.0.6.dev1: local timestamped terminal diagnostics and log privacy tests; awaiting validation.
+- v0.0.6.dev1: local timestamped terminal diagnostics and log privacy tests; user reported all 93 tests passing.
 
 ## Upcoming
 - Validate token helper on CachyOS and identify an officially supported initial token provisioning method. No username/password sign-in or registration.
@@ -29,6 +29,11 @@
 - 0.1.0: security and leak tests, DNS restoration, failure handling and first alpha when verified.
 
 ## Blockers
-Live authentication previously returned HTTP 401 or timed out. Account-free token provisioning and acceptance by the installed upstream version remain unverified; a token being present does not prove it works. No live VPN connection has been verified. The GUI stays in mock mode; status helper reads status only; token helper can explicitly renew an existing token. No telemetry or automatic crash uploads.
+Live authentication previously returned HTTP 401 or timed out. On 2026-12-10 the user generated an access token via official CLI and a foreground free-us connection accepted it and transferred bytes; graceful cleanup was reported. Independent kernel cleanup, DNS restoration and leak validation are pending. Anonymous provisioning remains unverified. The GUI stays in mock mode; status helper reads status only; token helper can explicitly renew an existing token. No telemetry or automatic crash uploads.
 
 See [installation](installation.md), [security](security.md) and [privacy](privacy.md).
+
+## 0.0.6.dev2 (awaiting target validation)
+- Opt-in live preflight CLI and GUI; separate read-only PolicyKit helper.
+- Detect known table 55555 conflicts, official restart loops, hide.me processes and vpn interface before future live mutation. Fail closed on unknown diagnostics.
+- No actual connect controls yet. Next: independently verify clean state, installed authorization including cancellation and inactive sessions, design serialized backend ownership and timeout reconciliation, then add controlled live operations.

@@ -27,3 +27,7 @@ The token helper is separately authorized, accepts only check or refresh, uses t
 ## Offline connection controller
 
 v0.0.6 adds an unprivileged in-memory simulator only. No new root-side modules, privileged policy or live mutation commands. See [connections](connections.md) for the upstream contract and live deployment gates.
+
+## Read-only live preflight (0.0.6.dev2)
+
+A separate fixed-path PolicyKit action uses the same isolated launcher and active administrator authorization. It runs only fixed read-only local pgrep, systemctl list-units and numeric ip JSON queries with a minimal environment, no shell and bounded timeouts. The root helper checks token readiness without returning token contents. Output is limited to coarse clear/conflict/unknown checks and token readiness. There is no automatic route repair, backend start, configuration mutation or polling. This is a point-in-time diagnostic, not an authorization or leak-test result. Validate on target before using results in a mutation gate.

@@ -4,6 +4,10 @@ import stat
 from pathlib import Path
 
 FILES = {
+    "/usr/lib/hideme-gui/preflight-helper": 0o755,
+    "/usr/share/polkit-1/actions/org.hideme_gui.preflight.policy": 0o644,
+    "/usr/lib/hideme-gui/private/hideme_gui/preflight.py": 0o644,
+    "/usr/bin/hideme-gui-preflight": 0o755,
     "/usr/lib/hideme-gui/token-helper": 0o755,
     "/usr/share/polkit-1/actions/org.hideme_gui.token.policy": 0o644,
     "/usr/lib/hideme-gui/private/hideme_gui/token_ops.py": 0o644,

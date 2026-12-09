@@ -1,13 +1,13 @@
 # Local development package; builds the committed HEAD of this checkout.
 # Review the PKGBUILD and source before installing; do not run makepkg as root.
 pkgname=hideme-gui-dev
-pkgver=0.0.6.dev1
+pkgver=0.0.6.dev2
 pkgrel=1
-pkgdesc='Unofficial hide.me mock GUI and experimental status and token renewal helpers'
+pkgdesc='Unofficial hide.me mock GUI and experimental live preflight helpers'
 arch=('any')
 url='https://github.com/wtfmekk/hideme-gui'
 # No project license has been selected yet; local testing only.
-depends=('python' 'pyside6' 'polkit')
+depends=('python' 'pyside6' 'polkit' 'iproute2' 'procps-ng' 'systemd')
 makedepends=('git')
 optdepends=('hide-client: official VPN backend for live read-only diagnostics')
 source=()
@@ -17,7 +17,7 @@ prepare() {
     mkdir -p "$srcdir/hideme-gui"
     # Snapshot only committed files, not credentials or other local files.
     git -C "$startdir" archive --format=tar HEAD | bsdtar -xf - -C "$srcdir/hideme-gui"
-    grep -Fx 'version = "0.0.6.dev1"' "$srcdir/hideme-gui/pyproject.toml" >/dev/null
+    grep -Fx 'version = "0.0.6.dev2"' "$srcdir/hideme-gui/pyproject.toml" >/dev/null
 }
 
 check() {
@@ -31,12 +31,15 @@ package() {
     local app="$pkgdir/usr/lib/hideme-gui/app/hideme_gui"
     local private="$pkgdir/usr/lib/hideme-gui/private/hideme_gui"
     # Explicit allowlist. No local files, caches or credentials.
-    for module in __init__.py __main__.py backend.py mock.py crash.py helper_client.py diagnostics.py install_check.py token_client.py workflow.py simulation.py simulation_log.py; do
+    for module in __init__.py __main__.py backend.py mock.py crash.py helper_client.py diagnostics.py install_check.py token_client.py workflow.py simulation.py simulation_log.py preflight_client.py live_check_ui.py; do
         install -Dm644 "src/hideme_gui/$module" "$app/$module"
     done
-    for module in __init__.py backend.py privileged.py token_ops.py; do
+    for module in __init__.py backend.py privileged.py token_ops.py preflight.py; do
         install -Dm644 "src/hideme_gui/$module" "$private/$module"
     done
+    install -Dm755 packaging/polkit/preflight-helper "$pkgdir/usr/lib/hideme-gui/preflight-helper"
+    install -Dm644 packaging/polkit/org.hideme_gui.preflight.policy "$pkgdir/usr/share/polkit-1/actions/org.hideme_gui.preflight.policy"
+    install -Dm755 packaging/bin/hideme-gui-preflight "$pkgdir/usr/bin/hideme-gui-preflight"
     install -Dm755 packaging/polkit/status-helper "$pkgdir/usr/lib/hideme-gui/status-helper"
     install -Dm755 packaging/polkit/token-helper "$pkgdir/usr/lib/hideme-gui/token-helper"
     install -Dm644 packaging/polkit/org.hideme_gui.token.policy "$pkgdir/usr/share/polkit-1/actions/org.hideme_gui.token.policy"

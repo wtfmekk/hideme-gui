@@ -1,4 +1,4 @@
-"""Unprivileged simulation UI. No real tunnel controls are wired."""
+"""Unprivileged simulation UI and opt-in live diagnostics."""
 import os
 import sys
 
@@ -20,9 +20,14 @@ def main():
 
     # Strip our option before handing arguments to Qt.
     force_logs = "--simulation-logs" in sys.argv[1:]
-    args = [sys.argv[0], *(arg for arg in sys.argv[1:] if arg != "--simulation-logs")]
+    args = [sys.argv[0], *(arg for arg in sys.argv[1:] if arg not in ("--simulation-logs", "--live-check"))]
     logger = terminal_logger(enabled=True if force_logs else None)
     app = QApplication(args)
+    if "--live-check" in sys.argv[1:]:
+        from .live_check_ui import build_window
+        window = build_window()
+        window.show()
+        return app.exec()
     workflow = Workflow(SimulatedService(), logger=logger)
     if logger:
         logger.info("Offline simulation ready; no real VPN protection")
