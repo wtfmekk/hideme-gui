@@ -102,3 +102,11 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - One authorized switch operation under the existing lock. Require connected managed backend, confirmed journal/tag and pending DNS baseline; verify graceful old-session cleanup and DNS match before fresh connection. No automatic recovery deletion or retry.
 - Explicit transition warning: not seamless or leak-free; direct Internet traffic may be possible while disconnected. Reuse stage messages and cooperative cancellation. Old connection remains if cancellation is accepted before teardown; after teardown cancellation leaves the user disconnected or recovery required.
 - New requested location and observed statistics only after successful new connection. No additional monitoring features. GUI redesign next after validation; real timeout, packet leakage and broader security testing remain alpha gates.
+
+## 0.0.7.dev1-3 target results
+- User reported 10 of 12 switch checks passed, including successful single-authorization switching, location/statistics updates and cleanup. Authorization denial and switch cancellation raised concerns about temporary direct traffic; not counted as passed.
+- During a subsequent denial diagnostic, the user supplied repeated one-second local monitor observations with uninterrupted routed state, unchanged PID/interface identity and increasing counters. This supports continuity of sampled routes, not absence of brief traffic leaks. GUI was clearing statistics and pausing monitoring before authorization.
+
+## 0.0.7.dev1-4 (GUI authorization continuity; awaiting validation)
+- Keep passive monitor and existing session display active during authorization and read-only stages. Lock operation controls independently. Pause only on stages that may mutate networking; explicit unchanged results preserve current observations, including any recovery warning, instead of reconstructing a connection from stale values.
+- No root helper, networking, authorization policy, recovery or cancellation protocol changes. Fail-closed server switching remains a separate unresolved design/validation task. Do not treat this display fix as leak protection.

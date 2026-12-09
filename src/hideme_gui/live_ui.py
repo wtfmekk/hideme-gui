@@ -13,6 +13,36 @@ CLEAN_RESULTS = frozenset(("stopped", "stopped_dns_verified", "failed_clean", "f
 RECOVERY_RESULTS = frozenset(("recovery", "dns_recovery", "unavailable", "busy", "switch_new_blocked"))
 
 
+class ObservationGate:
+    """Keep local observations alive until an operation may mutate networking.
+
+    Progress is advisory, so missing frames never prove an operation was
+    read-only. Only explicit unchanged final results preserve observations.
+    """
+    READ_ONLY_STAGES = frozenset(("switch_check", "preflight", "status"))
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.started = False
+        self.paused = False
+
+    def observe_stage(self, stage):
+        self.started = True
+        if not self.paused and stage not in self.READ_ONLY_STAGES:
+            self.paused = True
+            return True
+        return False
+
+    def preserve_result(self, operation, code):
+        if self.paused:
+            return False
+        if code == "denied":
+            return not self.started
+        return operation == "switch" and code in SWITCH_UNCHANGED_RESULTS
+
+
 def build_window():
     from PySide6.QtCore import QProcess, QTimer
     from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QComboBox, QPushButton, QMessageBox
@@ -95,6 +125,7 @@ def build_window():
     expected_routes = [False]
     progress = [ProgressReader()]
     cancellation = CancelControl()
+    observation = ObservationGate()
 
     def log(message):
         if sys.stderr and sys.stderr.isatty():
@@ -138,7 +169,7 @@ def build_window():
         apply({"state": "unknown", "rx": None, "tx": None, "identity": None})
 
     def poll():
-        if busy[0] or watcher.state() != QProcess.ProcessState.NotRunning:
+        if observation.paused or watcher.state() != QProcess.ProcessState.NotRunning:
             return
         if not os.path.isfile(MONITOR):
             unknown()
@@ -150,7 +181,7 @@ def build_window():
     def monitor_done(code, exit_status):
         watchdog.stop()
         raw = bytes(watcher.readAllStandardOutput())
-        if busy[0] or sample_generation[0] != generation[0]:
+        if observation.paused or sample_generation[0] != generation[0]:
             return
         try:
             if code != 0 or exit_status != QProcess.ExitStatus.NormalExit:
@@ -161,18 +192,23 @@ def build_window():
 
     def monitor_error(_error):
         watchdog.stop()
-        if not busy[0] and sample_generation[0] == generation[0]:
+        if not observation.paused and sample_generation[0] == generation[0]:
             unknown()
 
     def monitor_timeout():
-        if not busy[0] and sample_generation[0] == generation[0]:
+        if not observation.paused and sample_generation[0] == generation[0]:
             unknown()
         sample_generation[0] = -1
         watcher.kill()
 
     def update(code):
+        # A real PolicyKit denial cannot follow a root-controller stage.
+        # Treat contradictory evidence as unknown, not unchanged.
+        if code == "denied" and observation.started:
+            code = "unavailable"
+        preserve = observation.preserve_result(operation[0], code)
         busy[0] = False
-        generation[0] += 1
+        observation.reset()
         message = MESSAGES[code]
         if cancellation.requested and code == "connected":
             message = ("Cancellation was not accepted before connection completed. "
@@ -182,6 +218,14 @@ def build_window():
         action.setText("Last authorized result: " + message)
         log(message)
         cancellation.reset()
+        if preserve:
+            # Keep the latest real monitor state, recovery latch, server identity
+            # and counters. An in-flight read-only sample is still eligible.
+            operation[0] = requested_name[0] = None
+            buttons()
+            poll()
+            return
+        generation[0] += 1
         if code in CLEAN_RESULTS or code in CLEAN_STAGE_RESULTS:
             recovery[0] = False
             expected_routes[0] = False
@@ -191,8 +235,6 @@ def build_window():
             recovery[0] = True
         if code == "connected" and operation[0] in ("connect", "switch"):
             requested.connected(requested_name[0])
-        elif operation[0] == "switch" and code in SWITCH_UNCHANGED_RESULTS and not recovery[0]:
-            pass  # Keep old label bound to its existing identity; monitor rechecks it.
         elif code != "connected" or recovery[0]:
             requested.clear()
         operation[0] = requested_name[0] = None
@@ -214,15 +256,12 @@ def build_window():
         requested_name[0] = servers.currentText() if args[0] in ("connect", "switch") else None
         progress[0] = ProgressReader()
         cancellation.reset()
+        observation.reset()
         busy[0] = True
-        generation[0] += 1
         buttons()
-        status.setText("Switching servers; VPN protection may be interrupted." if args[0] == "switch"
-                       else "Local monitoring paused during authorized operation.")
         action.setText("Awaiting administrator authorization…")
-        session.reset()
-        stats.setText(format_reading(Reading()))
-        server_status.setText("Requested location: — (exit unverified)")
+        # Authorization does not itself change networking. Continue monitoring
+        # and keep the current display; controls are still locked by busy.
         log(args[0] + ": awaiting administrator authorization")
         process.setArguments([COMMAND[1], *args])
         process.start()
@@ -239,11 +278,22 @@ def build_window():
         log(message)
         buttons()
 
+    def pause_observations():
+        generation[0] += 1
+        status.setText(("Switching servers; VPN protection may be interrupted." if operation[0] == "switch"
+                        else "Local monitoring paused during authorized operation.") +
+                       ("\nRecovery required before another connection." if recovery[0] else ""))
+        session.reset()
+        stats.setText(format_reading(Reading()))
+        server_status.setText("Requested location: — (exit unverified)")
+
     def progress_ready():
         raw = bytes(process.readAllStandardError())
         if not busy[0]:
             return
         for stage in progress[0].feed(raw):
+            if observation.observe_stage(stage):
+                pause_observations()
             cancellation.observe(stage)
             message = PROGRESS_MESSAGES[stage]
             if cancellation.requested and cancellation.eligible:
