@@ -169,13 +169,22 @@ def route_args(family, item):
                 or type(metrics[0]["mtu"]) is not int
                 or not 68 <= metrics[0]["mtu"] <= 65535):
             raise ValueError
+    # ip -N prints RTN_THROW as "9" and may print RTN_UNICAST as
+    # "1". Normalize only the deletion selector, never the raw inventory.
     kind = item.get("type", "unicast")
-    if kind not in ("unicast", "throw"):
+    if not isinstance(kind, str) or kind not in ("unicast", "throw", "1", "9"):
         raise ValueError
+    kind = {"1": "unicast", "9": "throw"}.get(kind, kind)
     dst = item.get("dst")
     if dst != "default":
-        if not isinstance(dst, str) or ipaddress.ip_network(dst, strict=False).version != int(family[1]):
+        if not isinstance(dst, str):
             raise ValueError
+        # iproute2 omits /32 and /128 for host routes. ip_network
+        # already accepts these; make the exact host prefix explicit.
+        network = ipaddress.ip_network(dst, strict=True)
+        if network.version != int(family[1]):
+            raise ValueError
+        dst = str(network)
     args = [family, "route", "del", kind, dst, "table", "55555"]
     dev = item.get("dev")
     if dev is not None:

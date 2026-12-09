@@ -144,3 +144,63 @@ class RecoveryTests(unittest.TestCase):
         for metrics in ([{"mtu": 1392, "other": 1}], [{"mtu": "1392"}], [{"mtu": 0}], {"mtu": 1392}):
             with self.assertRaises(ValueError):
                 r.route_args("-4", dict(VPN, metrics=metrics))
+
+
+    def test_numeric_throw_host_selector(self):
+        self.assertEqual(r.route_args("-4", {"type": "9", "dst": "192.0.2.1",
+                                              "flags": [], "table": "55555"}),
+                         ("-4", "route", "del", "throw", "192.0.2.1/32", "table", "55555"))
+        self.assertEqual(r.route_args("-6", {"type": "1", "dst": "fd00::1",
+                                              "dev": "vpn", "table": "55555", "metric": 1024}),
+                         ("-6", "route", "del", "unicast", "fd00::1/128", "table", "55555",
+                          "dev", "vpn", "metric", "1024"))
+
+    def test_numeric_type_does_not_weaken_inventory_match(self):
+        route = dict(THROW, type="9")
+        with self.assertRaises(ValueError):
+            r.validate_inventory(state([RULE], [route]), state([RULE], [THROW]))
+        for kind in ("6", "7", "8", "10", 9, None, []):
+            with self.assertRaises(ValueError):
+                r.route_args("-4", dict(THROW, type=kind))
+
+    def test_host_prefix_family_and_alignment(self):
+        for destination in ("fd00::1", "192.0.2.1/24"):
+            with self.assertRaises(ValueError):
+                r.route_args("-4", dict(THROW, dst=destination))
+
+    def test_cachyos_dual_stack_inventory_fixture(self):
+        # Based on observed ip -j -N output; use synthetic addresses.
+        # Explicit table dumps omit table, while table-all includes it.
+        # The helper uses table-all, so attach that metadata to the fixture.
+        v4 = [
+            {"dst": "0.0.0.0/1", "gateway": "10.0.0.1", "dev": "vpn", "flags": [], "metrics": [{"mtu": 1392}]},
+            {"dst": "default", "dev": "lo", "flags": []},
+            {"dst": "10.0.0.1", "dev": "vpn", "scope": "253", "flags": [], "metrics": [{"mtu": 1392}]},
+            {"dst": "128.0.0.0/1", "gateway": "10.0.0.1", "dev": "vpn", "flags": [], "metrics": [{"mtu": 1392}]},
+            {"type": "9", "dst": "192.0.2.1", "flags": []},
+            {"type": "9", "dst": "255.255.255.255", "flags": []},
+        ]
+        v6 = [dict(dst=dst, gateway="fd00::1", dev="vpn", metric=1024,
+                   flags=[], metrics=[{"mtu": 1392}], pref="medium")
+              for dst in ("::/3", "2000::/3", "fc00::/7")]
+        v6 += [{"dst": "fd00::1", "dev": "vpn", "metric": 1024, "flags": [],
+                "metrics": [{"mtu": 1392}], "pref": "medium"},
+               {"dst": "default", "dev": "lo", "metric": 1024, "flags": [], "pref": "medium"}]
+        rules = [{"priority": 0, "src": "all", "table": "255"},
+                 {"priority": 10, "src": "all", "table": "55555"},
+                 {"priority": 32766, "src": "all", "table": "254"}]
+        def ip_objects(family, *args):
+            if args == ("rule", "show"):
+                return rules
+            if args == ("route", "show", "table", "all"):
+                return [dict(item, table="55555") for item in (v4 if family == "-4" else v6)]
+            raise AssertionError(args)
+        with patch.object(r.preflight, "ip_objects", side_effect=ip_objects):
+            result = r.inventory()
+        self.assertEqual(len(result["-4"]["routes"]), 6)
+        self.assertEqual(len(result["-6"]["routes"]), 5)
+        self.assertEqual(result["-4"]["routes"][4]["type"], "9")
+        self.assertEqual(result["-4"]["rules"], [rules[1]])
+        for family in r.FAMILIES:
+            selectors = [r.route_args(family, item) for item in result[family]["routes"]]
+            self.assertEqual(len(selectors), len(set(selectors)))
