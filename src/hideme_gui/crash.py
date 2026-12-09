@@ -1,0 +1,61 @@
+"""Minimal local-only crash reports. No uploader, identifiers or raw exception text."""
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+from datetime import datetime, timezone
+
+APP_VERSION = "0.0.2.dev0"
+_MODULES = {"__main__.py", "backend.py", "mock.py", "crash.py"}
+_KINDS = {RuntimeError, ValueError, TypeError, AttributeError, OSError,
+          ImportError, KeyError, IndexError, AssertionError, MemoryError}
+
+
+def make_report(exc_type, tb):
+    frames = []
+    package = Path(__file__).resolve().parent
+    while tb is not None:
+        path = Path(tb.tb_frame.f_code.co_filename)
+        if path.name in _MODULES and path.resolve().parent == package:
+            frames.append({"module": path.name, "line": tb.tb_lineno})
+        tb = tb.tb_next
+    return {
+        "version": APP_VERSION,
+        "time_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "exception": exc_type.__name__ if exc_type in _KINDS else "OtherError",
+        "frames": frames[-20:],
+    }
+
+
+def report_directory():
+    state_home = os.environ.get("XDG_STATE_HOME")
+    base = Path(state_home) if state_home and Path(state_home).is_absolute() else Path.home() / ".local/state"
+    return base / "hideme-gui"
+
+
+def write_report(report, directory=None):
+    """Keep only the latest report, atomically written with mode 0600."""
+    directory = Path(directory) if directory is not None else report_directory()
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=".crash-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(report, stream, indent=2)
+            stream.write("\n")
+        os.replace(name, directory / "crash.json")
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+
+def install_crash_hook():
+    def hook(exc_type, exc, tb):
+        if issubclass(exc_type, (KeyboardInterrupt, SystemExit)):
+            return
+        try:
+            write_report(make_report(exc_type, tb))
+            print("hide.me GUI: unexpected error; local crash report saved.", file=sys.stderr)
+        except Exception:
+            print("hide.me GUI: unexpected error; report unavailable.", file=sys.stderr)
+    sys.excepthook = hook

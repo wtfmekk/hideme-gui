@@ -8,4 +8,5 @@
 - Use a protected filesystem Unix socket, never expose privileged REST over TCP.
 - Mock mode is the default until real authentication, authorization, routing, DNS restoration and leak tests pass.
 - Do not claim VPN protection based solely on a successful API request. Fail closed in UI state reporting.
+- No user tracking, analytics, remote telemetry or automatic crash uploads. Local crash reports must exclude sensitive details, retain at most the latest report, and be user-reviewable. Any future upload requires explicit opt-in and review.
 - Keep main stable; develop on develop or feature branches. Add tests for changes and document limitations. Do not install privileged code from a user-writable checkout.
