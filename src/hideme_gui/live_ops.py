@@ -19,12 +19,43 @@ from .backend import UnixHTTPConnection, MAX_RESPONSE, parse_state
 from .privileged import authorized_invocation, check_socket
 from .preflight import snapshot, ENV, KEYS
 from . import dns_guard, recovery
-from .live_protocol import HOSTS, valid_args, MESSAGES, progress_frame
+from .live_protocol import HOSTS, valid_args, MESSAGES, progress_frame, CANCEL_BYTE
 
 UNIT = "hideme-gui-live.service"
 SOCKET = "/run/hideme-gui-live/control.sock"
 LOCK_DIR = Path("/run/hideme-gui-controller")
 _progress_enabled = False
+_cancel_enabled = False
+
+
+class Cancelled(Exception):
+    """An explicit cooperative request at a safe operation boundary."""
+
+
+def cancel_requested():
+    # Read only from a pipe belonging to this authorized invocation. Never
+    # block, read a file/terminal, accept parameters, or interpret EOF as cancel.
+    global _cancel_enabled
+    if not _cancel_enabled:
+        return False
+    try:
+        if not stat.S_ISFIFO(os.fstat(0).st_mode):
+            _cancel_enabled = False
+            return False
+        if not select.select([0], [], [], 0)[0]:
+            return False
+        value = os.read(0, 1)
+        # One request maximum; unexpected input or EOF disables this channel.
+        _cancel_enabled = False
+        return value == CANCEL_BYTE
+    except (OSError, ValueError):
+        _cancel_enabled = False
+        return False
+
+
+def cancellation_boundary():
+    if cancel_requested():
+        raise Cancelled
 
 
 def emit_progress(stage):
@@ -183,10 +214,10 @@ def cleanup(force_stop=False, allow_recovery=False):
         return False
 
 
-def finish_cleanup(failed=False):
+def finish_cleanup(failed=False, cancelled=False):
     # Failure rollback retains conservative non-mutating behavior; explicit
     # Disconnect/recovery is required for journal-based repair.
-    emit_progress("rollback" if failed else "shutdown")
+    emit_progress("cancel_cleanup" if cancelled else ("rollback" if failed else "shutdown"))
     if not cleanup(force_stop=failed, allow_recovery=not failed):
         return "recovery"
     emit_progress("verify_dns")
@@ -196,12 +227,16 @@ def finish_cleanup(failed=False):
             # A prepared journal can still be cleared on an ordinary match.
             pass
     dns = dns_guard.verify_and_clear()
+    if cancelled and dns != "match":
+        return "dns_recovery"
     if dns == "absent" and recovery.pending():
         if not recovery.original_matches():
             return "dns_recovery"
     if dns in ("match", "absent"):
         recovery.clear()
     if dns == "match":
+        if cancelled:
+            return "cancelled_dns_verified"
         return "failed_dns_verified" if failed else "stopped_dns_verified"
     if dns == "absent":
         return "failed_clean" if failed else "stopped"
@@ -218,6 +253,10 @@ def connect(host):
     snap = snapshot()
     if snap["token"] != "present_unverified" or not clear_routes(snap):
         return "blocked"
+    if cancel_requested():
+        if recovery.pending() or dns_guard.pending():
+            return "dns_recovery"
+        return "cancelled_before_start"
     emit_progress("prepare")
     try:
         if recovery.pending() or not dns_guard.prepare():
@@ -231,27 +270,38 @@ def connect(host):
     # returned an error or timed out. No automatic retry / token renewal.
     try:
         emit_progress(stage)
+        cancellation_boundary()
         if systemctl("start", timeout=20).returncode != 0:
             raise ValueError
         stage = "initial_state"
         emit_progress(stage)
+        cancellation_boundary()
         if request("state") != "clean":
             raise ValueError
         stage = "configure"
         emit_progress(stage)
+        cancellation_boundary()
         request("configure", host)
         stage = "connect"
         emit_progress(stage)
+        cancellation_boundary()
         if request("connect") != "connected":
             raise ValueError
         stage = "connected_state"
         emit_progress(stage)
+        cancellation_boundary()
         if request("state") != "connected":
             raise ValueError
         stage = "journal"
         emit_progress(stage)
+        cancellation_boundary()
         recovery.confirm(unit_info)
+        cancellation_boundary()
         return "connected"
+    except Cancelled:
+        # Use existing failure rollback, never targeted route mutations on
+        # an unconfirmed session. Only verified DNS restoration is success.
+        return finish_cleanup(failed=True, cancelled=True)
     except Exception as exc:
         if isinstance(exc, recovery.ConfirmationError) and str(exc) in (
                 "journal", "service", "interface", "inventory", "resolver", "tag"):
@@ -302,15 +352,17 @@ def dispatch(args):
 
 
 def main():
-    global _progress_enabled
+    global _progress_enabled, _cancel_enabled
     args = sys.argv[1:]
     if not valid_args(args) or not authorized_invocation(os.geteuid(), [], os.environ.get("PKEXEC_UID")):
         return 2
     os.umask(0o077)
     _progress_enabled = True
+    _cancel_enabled = args[0] == "connect"
     try:
         code = dispatch(args)
     finally:
         _progress_enabled = False
+        _cancel_enabled = False
     print(json.dumps({"version": 1, "result": code if code in MESSAGES else "recovery"}))
     return 0

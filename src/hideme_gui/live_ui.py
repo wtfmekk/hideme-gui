@@ -4,12 +4,12 @@ import sys
 import time
 
 from .live_client import COMMAND, decode_result
-from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS, PROGRESS_MESSAGES, ProgressReader
+from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS, PROGRESS_MESSAGES, ProgressReader, CANCEL_BYTE, CANCEL_RESULTS, CancelControl
 from .monitor import MESSAGES as MONITOR_MESSAGES, parse_reply
 from .session_stats import SessionStats, RequestedServer, Reading, format_reading
 
 MONITOR = "/usr/bin/hideme-gui-monitor"
-CLEAN_RESULTS = frozenset(("stopped", "stopped_dns_verified", "failed_clean", "failed_dns_verified"))
+CLEAN_RESULTS = frozenset(("stopped", "stopped_dns_verified", "failed_clean", "failed_dns_verified")) | CANCEL_RESULTS
 RECOVERY_RESULTS = frozenset(("recovery", "dns_recovery", "unavailable", "busy"))
 
 
@@ -62,9 +62,11 @@ def build_window():
     servers.setCurrentIndex(len(SERVERS) - 1)
     layout.addWidget(servers)
     connect = QPushButton("Connect (live)")
+    cancel = QPushButton("Cancel connection")
+    cancel.setVisible(False)
     disconnect = QPushButton("Disconnect / recovery")
     inspect = QPushButton("Check status (authorized)")
-    for button in (connect, disconnect, inspect):
+    for button in (connect, cancel, disconnect, inspect):
         layout.addWidget(button)
     layout.addStretch()
 
@@ -74,7 +76,7 @@ def build_window():
     watcher.setProgram(MONITOR)
     for proc in (process, watcher):
         proc.setWorkingDirectory("/")
-        proc.setStandardInputFile(QProcess.nullDevice())
+    watcher.setStandardInputFile(QProcess.nullDevice())
     watcher.setStandardErrorFile(QProcess.nullDevice())
     timer = QTimer(window)
     timer.setInterval(2000)
@@ -92,6 +94,7 @@ def build_window():
     requested_name = [None]
     expected_routes = [False]
     progress = [ProgressReader()]
+    cancellation = CancelControl()
 
     def log(message):
         if sys.stderr and sys.stderr.isatty():
@@ -103,6 +106,10 @@ def build_window():
         servers.setEnabled(allowed)
         disconnect.setEnabled(not busy[0])
         inspect.setEnabled(not busy[0])
+        is_connecting = busy[0] and operation[0] == "connect"
+        cancel.setVisible(is_connecting)
+        cancel.setEnabled(is_connecting and cancellation.available)
+        cancel.setText("Cancellation requested…" if cancellation.requested else "Cancel connection")
 
     def apply(obj):
         state = obj["state"]
@@ -161,8 +168,15 @@ def build_window():
     def update(code):
         busy[0] = False
         generation[0] += 1
-        action.setText("Last authorized result: " + MESSAGES[code])
-        log(MESSAGES[code])
+        message = MESSAGES[code]
+        if cancellation.requested and code == "connected":
+            message = ("Cancellation was not accepted before connection completed. "
+                       "Use Disconnect / recovery to stop the connection. " + message)
+        elif cancellation.requested and code == "unavailable":
+            message = "Cancellation outcome unknown. " + message
+        action.setText("Last authorized result: " + message)
+        log(message)
+        cancellation.reset()
         if code in CLEAN_RESULTS or code in CLEAN_STAGE_RESULTS:
             recovery[0] = False
             expected_routes[0] = False
@@ -192,6 +206,7 @@ def build_window():
         operation[0] = args[0]
         requested_name[0] = servers.currentText() if args[0] == "connect" else None
         progress[0] = ProgressReader()
+        cancellation.reset()
         busy[0] = True
         generation[0] += 1
         buttons()
@@ -204,14 +219,32 @@ def build_window():
         process.setArguments([COMMAND[1], *args])
         process.start()
 
+    def request_cancel():
+        if not busy[0] or operation[0] != "connect" or not cancellation.request():
+            return
+        if process.state() != QProcess.ProcessState.Running or process.write(CANCEL_BYTE) != len(CANCEL_BYTE):
+            cancellation.delivery_uncertain = True
+        message = ("Cancellation delivery uncertain; awaiting authorized result."
+                   if cancellation.delivery_uncertain else
+                   "Cancellation requested; waiting for a safe boundary…")
+        action.setText(message)
+        log(message)
+        buttons()
+
     def progress_ready():
         raw = bytes(process.readAllStandardError())
         if not busy[0]:
             return
         for stage in progress[0].feed(raw):
+            cancellation.observe(stage)
             message = PROGRESS_MESSAGES[stage]
+            if cancellation.requested and cancellation.eligible:
+                prefix = ("Cancellation delivery uncertain — " if cancellation.delivery_uncertain
+                          else "Cancellation requested — ")
+                message = prefix + message
             action.setText(message)
             log(message)
+        buttons()
 
     def finish(code, exit_status):
         progress_ready()
@@ -219,10 +252,18 @@ def build_window():
         update(decode_result(code, raw) if exit_status == QProcess.ExitStatus.NormalExit
                else "unavailable")
 
-    def failed(_error):
-        update("unavailable")
+    def failed(error):
+        # A write error must not unlock controls while a privileged operation
+        # is still running. Crashes report their final status via finished.
+        if error == QProcess.ProcessError.FailedToStart:
+            update("unavailable")
+        elif error == QProcess.ProcessError.WriteError and busy[0] and cancellation.requested:
+            cancellation.delivery_uncertain = True
+            action.setText("Cancellation delivery uncertain; awaiting authorized result.")
+            log("Cancellation delivery uncertain; awaiting authorized result.")
 
     connect.clicked.connect(lambda: start(["connect", servers.currentData()]))
+    cancel.clicked.connect(request_cancel)
     disconnect.clicked.connect(lambda: start(["disconnect"]))
     inspect.clicked.connect(lambda: start(["status"]))
     process.readyReadStandardError.connect(progress_ready)

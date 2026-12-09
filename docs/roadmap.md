@@ -86,3 +86,11 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - Part 2 (pending): safe cancellation at bounded operation boundaries, with verified rollback.
 - Part 3 (pending): explicit server switching after verified cleanup; assess direct-traffic gap before design.
 - Scope deliberately excludes graphs, peak/average rates and last-session history. No changes to authorization, recovery algorithms or monitor protocol in part 1. Real timeout validation remains an alpha gate.
+
+## 0.0.7.dev1 part 1 target results
+- User reported seven of seven live checks passed, including both GUI and terminal stages, normal VPN/stats, cleanup and denied authorization.
+
+## 0.0.7.dev1-2 (part 2: cooperative cancellation; awaiting validation)
+- Cancel button during authorized connect stages. Fixed one-byte request through the existing helper stdin pipe. No new privileged action, signal or filesystem channel.
+- Check at preflight and after bounded steps, perform existing failure rollback and require DNS fingerprint match before declaring cancelled cleanup. Late requests can lose the final-result race; display the actual result and offer normal Disconnect/recovery.
+- Server switching remains pending. Cancellation during authorization uses the existing PolicyKit dialog; CLI cancellation not added.

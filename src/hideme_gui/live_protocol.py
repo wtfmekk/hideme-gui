@@ -11,6 +11,8 @@ MESSAGES = {
     "hold_routed": "Lab hold: backend reports routed, not connected. Internet may be blocked. Run disconnect after testing.",
     "hold_blocked": "Lab hold requires a connected dedicated backend with a pending DNS baseline.",
     "connected": "Backend reports connected. Traffic and leak protection not verified.",
+    "cancelled_before_start": "Connection cancelled before network changes; known routing checks clear.",
+    "cancelled_dns_verified": "Connection cancelled; known routes clear and resolver file contents restored.",
     "stopped": "Managed backend stopped; known hide.me routing checks clear. DNS not verified.",
     "stopped_dns_verified": "Managed backend stopped; known routes clear and resolver file contents restored.",
     "failed_dns_verified": "Connection failed; known routes clear and resolver file contents restored.",
@@ -72,6 +74,7 @@ PROGRESS_MESSAGES = {
     "connected_state": "Checking backend connection state…",
     "journal": "Verifying recovery inventory and resolver identity…",
     "rollback": "Connection failed; rolling back…",
+    "cancel_cleanup": "Cancellation accepted; stopping backend and cleaning up…",
     "shutdown": "Stopping managed VPN backend…",
     "verify_routes": "Checking routing cleanup…",
     "recover": "Attempting targeted recovery of recorded resources…",
@@ -123,3 +126,35 @@ class ProgressReader:
             self.partial = b""
             self.discard = False
         return events
+
+
+# A single byte on the existing authorized connect helper's stdin pipe.
+# No path, PID, signal, credential or extra privileged operation is accepted.
+CANCEL_BYTE = b"C"
+CANCEL_RESULTS = frozenset(("cancelled_before_start", "cancelled_dns_verified"))
+CANCELLABLE_STAGES = frozenset(("preflight", "prepare", "start", "initial_state",
+                                "configure", "connect", "connected_state", "journal"))
+
+
+class CancelControl:
+    """GUI-only lifecycle; a request never means cleanup has completed."""
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.eligible = False
+        self.requested = False
+        self.delivery_uncertain = False
+
+    def observe(self, stage):
+        self.eligible = stage in CANCELLABLE_STAGES
+
+    @property
+    def available(self):
+        return self.eligible and not self.requested
+
+    def request(self):
+        if not self.available:
+            return False
+        self.requested = True
+        return True
