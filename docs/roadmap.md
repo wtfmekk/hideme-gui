@@ -94,3 +94,11 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - Cancel button during authorized connect stages. Fixed one-byte request through the existing helper stdin pipe. No new privileged action, signal or filesystem channel.
 - Check at preflight and after bounded steps, perform existing failure rollback and require DNS fingerprint match before declaring cancelled cleanup. Late requests can lose the final-result race; display the actual result and offer normal Disconnect/recovery.
 - Server switching remains pending. Cancellation during authorization uses the existing PolicyKit dialog; CLI cancellation not added.
+
+## 0.0.7.dev1-2 target results
+- User reported all ten cancellation checks passed, including GUI responsiveness, accepted cancellation, routing/DNS cleanup, journal removal, Internet restoration and reconnection.
+
+## 0.0.7.dev1-3 (part 3: server switching; awaiting validation)
+- One authorized switch operation under the existing lock. Require connected managed backend, confirmed journal/tag and pending DNS baseline; verify graceful old-session cleanup and DNS match before fresh connection. No automatic recovery deletion or retry.
+- Explicit transition warning: not seamless or leak-free; direct Internet traffic may be possible while disconnected. Reuse stage messages and cooperative cancellation. Old connection remains if cancellation is accepted before teardown; after teardown cancellation leaves the user disconnected or recovery required.
+- New requested location and observed statistics only after successful new connection. No additional monitoring features. GUI redesign next after validation; real timeout, packet leakage and broader security testing remain alpha gates.

@@ -214,20 +214,20 @@ def cleanup(force_stop=False, allow_recovery=False):
         return False
 
 
-def finish_cleanup(failed=False, cancelled=False):
+def finish_cleanup(failed=False, cancelled=False, switching=False):
     # Failure rollback retains conservative non-mutating behavior; explicit
     # Disconnect/recovery is required for journal-based repair.
-    emit_progress("cancel_cleanup" if cancelled else ("rollback" if failed else "shutdown"))
-    if not cleanup(force_stop=failed, allow_recovery=not failed):
+    emit_progress("switch_shutdown" if switching else ("cancel_cleanup" if cancelled else ("rollback" if failed else "shutdown")))
+    if not cleanup(force_stop=failed, allow_recovery=not failed and not switching):
         return "recovery"
     emit_progress("verify_dns")
     # If routes were already absent, a crash may still have left DNS behind.
-    if not failed and recovery.pending():
+    if not failed and not switching and recovery.pending():
         if dns_guard.pending() and not recovery.restore_dns_if_confirmed():
             # A prepared journal can still be cleared on an ordinary match.
             pass
     dns = dns_guard.verify_and_clear()
-    if cancelled and dns != "match":
+    if (cancelled or switching) and dns != "match":
         return "dns_recovery"
     if dns == "absent" and recovery.pending():
         if not recovery.original_matches():
@@ -312,6 +312,52 @@ def connect(host):
         return result
 
 
+def switch(host):
+    """One lock and authorization span graceful teardown and fresh connect.
+
+    No automatic repair, retry, seamless handoff, or promise of protection
+    during the deliberate disconnected interval.
+    """
+    if host not in HOSTS:
+        return "blocked"
+    emit_progress("switch_check")
+    info = unit_info()
+    if info[0:2] != ("active", "running") or info[2] <= 0:
+        return "recovery"
+    if request("state") != "connected":
+        return "recovery"
+    # Require a confirmed tagged managed session and a DNS baseline before
+    # disrupting it. Never adopt an unrelated interface or official client.
+    if not dns_guard.pending():
+        return "dns_recovery"
+    obj = recovery.read_private()
+    if obj["phase"] != "confirmed" or recovery.link() != obj["link"]:
+        return "recovery"
+    snap = snapshot()
+    if snap["token"] != "present_unverified":
+        return "switch_token_missing"
+    if unit_info() != info:
+        return "recovery"
+    if cancel_requested():
+        return "switch_cancelled_unchanged"
+    result = finish_cleanup(switching=True)
+    if result != "stopped_dns_verified":
+        return result if result in ("recovery", "dns_recovery") else "recovery"
+    if recovery.pending() or dns_guard.pending():
+        return "dns_recovery"
+    emit_progress("switch_gap")
+    if cancel_requested():
+        return "switch_cancelled_disconnected"
+    result = connect(host)
+    if result == "cancelled_before_start":
+        return "switch_cancelled_disconnected"
+    if result == "blocked":
+        return "switch_new_blocked"
+    if result == "failed_clean":
+        return "dns_recovery"
+    return result
+
+
 def test_hold():
     """Explicit lab operation: remove peer/routes but retain upstream hold rules.
 
@@ -338,6 +384,8 @@ def dispatch(args):
         with operation_lock():
             if args[0] == "connect":
                 return connect(args[1])
+            if args[0] == "switch":
+                return switch(args[1])
             if args[0] == "disconnect":
                 return finish_cleanup()
             if args[0] == "test-hold":
@@ -358,7 +406,7 @@ def main():
         return 2
     os.umask(0o077)
     _progress_enabled = True
-    _cancel_enabled = args[0] == "connect"
+    _cancel_enabled = args[0] in ("connect", "switch")
     try:
         code = dispatch(args)
     finally:

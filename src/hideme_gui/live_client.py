@@ -4,7 +4,7 @@ import subprocess
 import selectors
 import sys
 
-from .live_protocol import valid_args, parse_reply, MESSAGES, PROGRESS_MESSAGES, ProgressReader
+from .live_protocol import valid_args, parse_reply, MESSAGES, PROGRESS_MESSAGES, ProgressReader, SWITCH_WARNING
 
 COMMAND = ("/usr/bin/pkexec", "/usr/lib/hideme-gui/live-helper")
 
@@ -48,12 +48,14 @@ def run_with_progress(args, on_stage):
 def main():
     args = sys.argv[1:]
     if os.geteuid() == 0 or not valid_args(args):
-        print("Usage (normal user): hideme-gui-live status|disconnect|test-hold|connect free-us")
+        print("Usage (normal user): hideme-gui-live status|disconnect|test-hold|connect free-us|switch free-us")
         return 2
     if not os.path.isfile(COMMAND[1]):
         print(MESSAGES["unavailable"])
         return 1
     try:
+        if args[0] == "switch":
+            print("[LIVE] Warning: " + SWITCH_WARNING.rsplit(" Continue switching?", 1)[0], flush=True)
         print("[LIVE] Awaiting administrator authorization…", flush=True)
         code = run_with_progress(args, lambda stage: print(
             "[LIVE] " + PROGRESS_MESSAGES[stage], flush=True))

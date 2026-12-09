@@ -11,6 +11,10 @@ MESSAGES = {
     "hold_routed": "Lab hold: backend reports routed, not connected. Internet may be blocked. Run disconnect after testing.",
     "hold_blocked": "Lab hold requires a connected dedicated backend with a pending DNS baseline.",
     "connected": "Backend reports connected. Traffic and leak protection not verified.",
+    "switch_cancelled_unchanged": "Server switch cancelled before disconnecting; previous backend still reports connected.",
+    "switch_cancelled_disconnected": "Server switch cancelled after disconnecting; known routes clear and resolver file contents restored.",
+    "switch_token_missing": "Server switch blocked: token unavailable. Previous backend was not disconnected.",
+    "switch_new_blocked": "Previous server disconnected; new connection blocked by preflight. Check recovery before reconnecting.",
     "cancelled_before_start": "Connection cancelled before network changes; known routing checks clear.",
     "cancelled_dns_verified": "Connection cancelled; known routes clear and resolver file contents restored.",
     "stopped": "Managed backend stopped; known hide.me routing checks clear. DNS not verified.",
@@ -48,7 +52,7 @@ for stage, description in FAILURE_STAGES.items():
 
 def valid_args(args):
     return (args in (["status"], ["disconnect"], ["test-hold"]) or
-            len(args) == 2 and args[0] == "connect" and args[1] in HOSTS)
+            len(args) == 2 and args[0] in ("connect", "switch") and args[1] in HOSTS)
 
 
 def parse_reply(raw):
@@ -65,6 +69,9 @@ def parse_reply(raw):
 # Progress is advisory only. Fixed ASCII frames travel over stderr; the
 # single final JSON result on stdout remains the authority for state changes.
 PROGRESS_MESSAGES = {
+    "switch_check": "Checking current managed connection before switching…",
+    "switch_shutdown": "Disconnecting current server; VPN protection may be interrupted…",
+    "switch_gap": "Previous server disconnected; preparing new connection (VPN protection interrupted)…",
     "preflight": "Checking network configuration and token readiness…",
     "prepare": "Preparing recovery journal and DNS baseline…",
     "start": "Starting VPN backend…",
@@ -131,8 +138,14 @@ class ProgressReader:
 # A single byte on the existing authorized connect helper's stdin pipe.
 # No path, PID, signal, credential or extra privileged operation is accepted.
 CANCEL_BYTE = b"C"
-CANCEL_RESULTS = frozenset(("cancelled_before_start", "cancelled_dns_verified"))
-CANCELLABLE_STAGES = frozenset(("preflight", "prepare", "start", "initial_state",
+CANCEL_RESULTS = frozenset(("cancelled_before_start", "cancelled_dns_verified", "switch_cancelled_disconnected"))
+SWITCH_UNCHANGED_RESULTS = frozenset(("switch_cancelled_unchanged", "switch_token_missing", "denied"))
+SWITCH_WARNING = ("Switching disconnects the current VPN before connecting to the next server. "
+                  "Internet traffic may use your ordinary connection during the transition, "
+                  "or remain unprotected if the new connection fails or is cancelled. "
+                  "Continue switching?")
+CANCELLABLE_STAGES = frozenset(("switch_check", "switch_shutdown", "switch_gap",
+                                "preflight", "prepare", "start", "initial_state",
                                 "configure", "connect", "connected_state", "journal"))
 
 
@@ -158,3 +171,14 @@ class CancelControl:
             return False
         self.requested = True
         return True
+
+
+def connection_action(state, busy, recovery, current, selected):
+    """Only a healthy observed state permits a new connect or switch."""
+    if busy or recovery or selected not in HOSTS:
+        return None
+    if state == "idle":
+        return "connect"
+    if state == "routes" and current != selected:
+        return "switch"
+    return None

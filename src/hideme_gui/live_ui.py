@@ -4,13 +4,13 @@ import sys
 import time
 
 from .live_client import COMMAND, decode_result
-from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS, PROGRESS_MESSAGES, ProgressReader, CANCEL_BYTE, CANCEL_RESULTS, CancelControl
+from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS, PROGRESS_MESSAGES, ProgressReader, CANCEL_BYTE, CANCEL_RESULTS, CancelControl, SWITCH_UNCHANGED_RESULTS, SWITCH_WARNING, connection_action
 from .monitor import MESSAGES as MONITOR_MESSAGES, parse_reply
 from .session_stats import SessionStats, RequestedServer, Reading, format_reading
 
 MONITOR = "/usr/bin/hideme-gui-monitor"
 CLEAN_RESULTS = frozenset(("stopped", "stopped_dns_verified", "failed_clean", "failed_dns_verified")) | CANCEL_RESULTS
-RECOVERY_RESULTS = frozenset(("recovery", "dns_recovery", "unavailable", "busy"))
+RECOVERY_RESULTS = frozenset(("recovery", "dns_recovery", "unavailable", "busy", "switch_new_blocked"))
 
 
 def build_window():
@@ -100,16 +100,21 @@ def build_window():
         if sys.stderr and sys.stderr.isatty():
             print(time.strftime("%H:%M:%S") + " [LIVE] " + message, file=sys.stderr, flush=True)
 
+    def selected_action():
+        current = next((host for name, host in SERVERS if name == requested.name), None)
+        return connection_action(observed[0], busy[0], recovery[0], current, servers.currentData())
+
     def buttons():
-        allowed = not busy[0] and observed[0] == "idle" and not recovery[0]
-        connect.setEnabled(allowed)
-        servers.setEnabled(allowed)
+        connect.setText("Switch server" if observed[0] == "routes" or operation[0] == "switch" else "Connect (live)")
+        connect.setEnabled(selected_action() is not None)
+        servers.setEnabled(not busy[0] and not recovery[0] and observed[0] in ("idle", "routes"))
         disconnect.setEnabled(not busy[0])
         inspect.setEnabled(not busy[0])
-        is_connecting = busy[0] and operation[0] == "connect"
+        is_connecting = busy[0] and operation[0] in ("connect", "switch")
         cancel.setVisible(is_connecting)
         cancel.setEnabled(is_connecting and cancellation.available)
-        cancel.setText("Cancellation requested…" if cancellation.requested else "Cancel connection")
+        cancel.setText("Cancellation requested…" if cancellation.requested else
+                       ("Cancel switch" if operation[0] == "switch" else "Cancel connection"))
 
     def apply(obj):
         state = obj["state"]
@@ -184,8 +189,10 @@ def build_window():
             expected_routes[0] = True
         elif code in RECOVERY_RESULTS:
             recovery[0] = True
-        if code == "connected" and operation[0] == "connect":
+        if code == "connected" and operation[0] in ("connect", "switch"):
             requested.connected(requested_name[0])
+        elif operation[0] == "switch" and code in SWITCH_UNCHANGED_RESULTS and not recovery[0]:
+            pass  # Keep old label bound to its existing identity; monitor rechecks it.
         elif code != "connected" or recovery[0]:
             requested.clear()
         operation[0] = requested_name[0] = None
@@ -204,13 +211,14 @@ def build_window():
             update("unavailable")
             return
         operation[0] = args[0]
-        requested_name[0] = servers.currentText() if args[0] == "connect" else None
+        requested_name[0] = servers.currentText() if args[0] in ("connect", "switch") else None
         progress[0] = ProgressReader()
         cancellation.reset()
         busy[0] = True
         generation[0] += 1
         buttons()
-        status.setText("Local monitoring paused during authorized operation.")
+        status.setText("Switching servers; VPN protection may be interrupted." if args[0] == "switch"
+                       else "Local monitoring paused during authorized operation.")
         action.setText("Awaiting administrator authorization…")
         session.reset()
         stats.setText(format_reading(Reading()))
@@ -220,7 +228,7 @@ def build_window():
         process.start()
 
     def request_cancel():
-        if not busy[0] or operation[0] != "connect" or not cancellation.request():
+        if not busy[0] or operation[0] not in ("connect", "switch") or not cancellation.request():
             return
         if process.state() != QProcess.ProcessState.Running or process.write(CANCEL_BYTE) != len(CANCEL_BYTE):
             cancellation.delivery_uncertain = True
@@ -262,7 +270,24 @@ def build_window():
             action.setText("Cancellation delivery uncertain; awaiting authorized result.")
             log("Cancellation delivery uncertain; awaiting authorized result.")
 
-    connect.clicked.connect(lambda: start(["connect", servers.currentData()]))
+    def connect_or_switch():
+        kind = selected_action()
+        if kind is None:
+            return
+        host = servers.currentData()
+        if kind == "switch":
+            answer = QMessageBox.question(window, "Switch VPN server?", SWITCH_WARNING,
+                                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                                          QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            # Modal dialog can run monitor events. Recheck before starting.
+            if selected_action() != kind or servers.currentData() != host:
+                return
+        start([kind, host])
+
+    servers.currentIndexChanged.connect(lambda _index: buttons())
+    connect.clicked.connect(connect_or_switch)
     cancel.clicked.connect(request_cancel)
     disconnect.clicked.connect(lambda: start(["disconnect"]))
     inspect.clicked.connect(lambda: start(["status"]))
