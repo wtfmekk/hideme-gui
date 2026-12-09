@@ -19,3 +19,7 @@ No analytics, tracking, telemetry or automatic crash uploads. Local crash report
 ## Token-only authentication scope
 
 Use the upstream client's existing access-token file at /etc/hide.me/accessToken.txt. Do not implement username/password login, registration, or credential-based token generation in the current project. Future token readiness checks must return only coarse status, not token bytes, hashes or identifiers. Check ownership, file type and permissions before use; reject unsafe paths rather than silently changing them. A separately authorized optional token import can be considered after review; it must not expose the token in arguments, logs, crash reports, or status responses. Token presence does not prove validity. Account-free provisioning and free-tier acceptance in hide-client 0.9.14 remain unverified.
+
+## Separate token renewal action
+
+The token helper is separately authorized, accepts only check or refresh, uses the same isolated root-owned private module path and never forwards arbitrary configuration. It uses the official installed CLI for TLS and pinning, a private staged copy of the existing token, and atomic replacement on confirmed renewal. It never uses username/password or invents tokens. See [tokens](tokens.md). No live tunnel operations are enabled; concurrent external root operations are outside the helper's lock. Upstream logging and server acceptance remain to be verified.

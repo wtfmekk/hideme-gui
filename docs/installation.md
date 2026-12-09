@@ -1,6 +1,6 @@
 # Arch/CachyOS development installation
 
-Version 0.0.4.dev0. This is a local test package, not an AUR release or production VPN. It does not connect or disconnect any VPN.
+Version 0.0.5.dev0. This is a local test package, not an AUR release or production VPN. It does not connect or disconnect any VPN.
 
 ## Build and inspect
 
@@ -53,3 +53,7 @@ sudo pacman -R hideme-gui-dev
 ```
 
 This removes package-owned files, not your existing hide.me service, its token, Proton VPN or local user crash reports. Stop the manually launched idle test service with Ctrl+C in its original terminal if desired. No network changes are performed by package install/uninstall.
+
+## Token helper
+
+After status checks, follow [tokens](tokens.md). Run hideme-gui-token check first; refresh is an explicit real renewal request and may rotate the token. Neither operation creates a tunnel. Never run checkout code as root.

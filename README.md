@@ -2,7 +2,7 @@
 
 An unofficial, lightweight Linux desktop frontend for hide.me VPN using Python and Qt 6 (PySide6). Not affiliated with hide.me.
 
-**Status:** early development, offline mock GUI; experimental read-only privilege boundary. No real VPN connection or protection is provided by this GUI yet.
+**Status:** early development, offline mock GUI; experimental status and token renewal helpers. No real VPN connection or protection is provided by this GUI yet.
 
 Initial target: CachyOS / Arch Linux, hide-client 0.9.14. Active development is on `develop`.
 
@@ -25,7 +25,7 @@ Tests use temporary local sockets and simulated states, not VPN accounts or serv
 
 ## Privileged status helper (development only)
 
-An experimental Arch package installs the read-only PolicyKit status helper into root-owned system paths. It cannot connect, disconnect or change settings. Build and review it as a normal user before installing with pacman. See [installation and live validation](docs/installation.md) and [security design](docs/security.md). Do not run checkout code as root.
+An experimental Arch package installs the read-only PolicyKit status helper into root-owned system paths. It cannot connect, disconnect or change routing. The separately authorized token helper can check and renew an existing token. See [token workflow](docs/tokens.md). Build and review it as a normal user before installing with pacman. See [installation and live validation](docs/installation.md) and [security design](docs/security.md). Do not run checkout code as root.
 
 ## Privacy
 

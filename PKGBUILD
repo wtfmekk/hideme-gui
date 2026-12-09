@@ -1,9 +1,9 @@
 # Local development package; builds the committed HEAD of this checkout.
 # Review the PKGBUILD and source before installing; do not run makepkg as root.
 pkgname=hideme-gui-dev
-pkgver=0.0.4.dev0
+pkgver=0.0.5.dev0
 pkgrel=1
-pkgdesc='Unofficial hide.me mock GUI and experimental read-only status helper'
+pkgdesc='Unofficial hide.me mock GUI and experimental status and token renewal helpers'
 arch=('any')
 url='https://github.com/wtfmekk/hideme-gui'
 # No project license has been selected yet; local testing only.
@@ -17,7 +17,7 @@ prepare() {
     mkdir -p "$srcdir/hideme-gui"
     # Snapshot only committed files, not credentials or other local files.
     git -C "$startdir" archive --format=tar HEAD | bsdtar -xf - -C "$srcdir/hideme-gui"
-    grep -Fx 'version = "0.0.4.dev0"' "$srcdir/hideme-gui/pyproject.toml" >/dev/null
+    grep -Fx 'version = "0.0.5.dev0"' "$srcdir/hideme-gui/pyproject.toml" >/dev/null
 }
 
 check() {
@@ -31,19 +31,22 @@ package() {
     local app="$pkgdir/usr/lib/hideme-gui/app/hideme_gui"
     local private="$pkgdir/usr/lib/hideme-gui/private/hideme_gui"
     # Explicit allowlist. No local files, caches or credentials.
-    for module in __init__.py __main__.py backend.py mock.py crash.py helper_client.py diagnostics.py install_check.py; do
+    for module in __init__.py __main__.py backend.py mock.py crash.py helper_client.py diagnostics.py install_check.py token_client.py; do
         install -Dm644 "src/hideme_gui/$module" "$app/$module"
     done
-    for module in __init__.py backend.py privileged.py; do
+    for module in __init__.py backend.py privileged.py token_ops.py; do
         install -Dm644 "src/hideme_gui/$module" "$private/$module"
     done
     install -Dm755 packaging/polkit/status-helper "$pkgdir/usr/lib/hideme-gui/status-helper"
+    install -Dm755 packaging/polkit/token-helper "$pkgdir/usr/lib/hideme-gui/token-helper"
+    install -Dm644 packaging/polkit/org.hideme_gui.token.policy "$pkgdir/usr/share/polkit-1/actions/org.hideme_gui.token.policy"
+    install -Dm755 packaging/bin/hideme-gui-token "$pkgdir/usr/bin/hideme-gui-token"
     install -Dm644 packaging/polkit/org.hideme_gui.status.policy "$pkgdir/usr/share/polkit-1/actions/org.hideme_gui.status.policy"
     install -Dm755 packaging/bin/hideme-gui "$pkgdir/usr/bin/hideme-gui"
     install -Dm755 packaging/bin/hideme-gui-status "$pkgdir/usr/bin/hideme-gui-status"
     install -Dm755 packaging/bin/hideme-gui-check "$pkgdir/usr/bin/hideme-gui-check"
     install -Dm644 packaging/hideme-gui.desktop "$pkgdir/usr/share/applications/hideme-gui.desktop"
-    for module in privacy security installation; do
+    for module in privacy security installation tokens; do
         install -Dm644 "docs/$module.md" "$pkgdir/usr/share/doc/hideme-gui/$module.md"
     done
 }
