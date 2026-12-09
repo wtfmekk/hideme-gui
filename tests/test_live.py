@@ -19,6 +19,11 @@ class LiveTests(unittest.TestCase):
             mocked = patch.object(o.dns_guard, name, return_value=value)
             mocked.start()
             self.addCleanup(mocked.stop)
+        for name, value in (("pending", False), ("prepare", True), ("confirm", None),
+                            ("clear", None), ("restore_dns_if_confirmed", False), ("recover", False)):
+            mocked = patch.object(o.recovery, name, return_value=value)
+            mocked.start()
+            self.addCleanup(mocked.stop)
 
     def test_allowlist(self):
         for args in ([], ["connect"], ["connect", "evil.com"], ["disconnect", "free-us"],
@@ -63,7 +68,7 @@ class LiveTests(unittest.TestCase):
     @patch.object(o, "cleanup", return_value=True)
     def test_start_timeout_cleanup(self, cleanup, ctl, snap, info):
         self.assertEqual(o.connect("free-us"), "failed_clean")
-        cleanup.assert_called_once_with(force_stop=True)
+        cleanup.assert_called_once_with(force_stop=True, allow_recovery=False)
 
     @patch.object(o, "unit_info", return_value=STOPPED)
     @patch.object(o, "snapshot", return_value=CLEAR)
@@ -214,4 +219,17 @@ class LiveTests(unittest.TestCase):
     def test_connect_request_timeout_reconciles_dns(self, cleanup, req, ctl, snap, info):
         o.dns_guard.verify_and_clear.return_value = "match"
         self.assertEqual(o.connect("free-us"), "failed_dns_verified")
-        cleanup.assert_called_once_with(force_stop=True)
+        cleanup.assert_called_once_with(force_stop=True, allow_recovery=False)
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", side_effect=[{"token": "present_unverified", "checks": dict(CLEAR["checks"], interface="conflict")}, CLEAR])
+    def test_explicit_recovery_rechecks_kernel(self, snap, info):
+        o.recovery.recover.return_value = True
+        self.assertTrue(o.cleanup(allow_recovery=True))
+        o.recovery.recover.assert_called_once()
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", return_value={"token": "present_unverified", "checks": dict(CLEAR["checks"], interface="conflict")})
+    def test_no_automatic_mutation_on_failure(self, snap, info):
+        self.assertFalse(o.cleanup())
+        o.recovery.recover.assert_not_called()

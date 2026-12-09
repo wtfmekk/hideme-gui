@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from .backend import UnixHTTPConnection, MAX_RESPONSE, parse_state
 from .privileged import authorized_invocation, check_socket
 from .preflight import snapshot, ENV, KEYS
-from . import dns_guard
+from . import dns_guard, recovery
 from .live_protocol import HOSTS, valid_args, MESSAGES
 
 UNIT = "hideme-gui-live.service"
@@ -128,14 +128,14 @@ def status():
     if stopped(info):
         if not clear_routes(snapshot()):
             return "recovery"
-        return "dns_recovery" if dns_guard.pending() else "stopped"
+        return "dns_recovery" if dns_guard.pending() or recovery.pending() else "stopped"
     if info[0] == "active" and request("state") == "connected":
         return "connected"
     return "recovery"
 
 
-def cleanup(force_stop=False):
-    # Only our fixed unit. Never delete routes or stop a third-party backend.
+def cleanup(force_stop=False, allow_recovery=False):
+    # Stop only our fixed unit; explicit recovery may reconcile a confirmed journal.
     try:
         info = unit_info()
         if info[0] == "active":
@@ -147,8 +147,13 @@ def cleanup(force_stop=False):
             if systemctl("stop", timeout=85).returncode != 0:
                 return False
         final = unit_info()
-        if not stopped(final) or not clear_routes(snapshot()):
+        if not stopped(final):
             return False
+        if not clear_routes(snapshot()):
+            if not allow_recovery or not recovery.recover(lambda: stopped(unit_info())):
+                return False
+            if not stopped(unit_info()) or not clear_routes(snapshot()):
+                return False
         if final[0] == "failed":
             if systemctl("reset-failed").returncode != 0:
                 return False
@@ -159,9 +164,21 @@ def cleanup(force_stop=False):
 
 
 def finish_cleanup(failed=False):
-    if not cleanup(force_stop=failed):
+    # Failure rollback retains conservative non-mutating behavior; explicit
+    # Disconnect/recovery is required for journal-based repair.
+    if not cleanup(force_stop=failed, allow_recovery=not failed):
         return "recovery"
+    # If routes were already absent, a crash may still have left DNS behind.
+    if not failed and recovery.pending():
+        if dns_guard.pending() and not recovery.restore_dns_if_confirmed():
+            # A prepared journal can still be cleared on an ordinary match.
+            pass
     dns = dns_guard.verify_and_clear()
+    if dns == "absent" and recovery.pending():
+        if not recovery.original_matches():
+            return "dns_recovery"
+    if dns in ("match", "absent"):
+        recovery.clear()
     if dns == "match":
         return "failed_dns_verified" if failed else "stopped_dns_verified"
     if dns == "absent":
@@ -179,7 +196,9 @@ def connect(host):
     if snap["token"] != "present_unverified" or not clear_routes(snap):
         return "blocked"
     try:
-        if not dns_guard.prepare():
+        if recovery.pending() or not dns_guard.prepare():
+            return "dns_recovery"
+        if not recovery.prepare():
             return "dns_recovery"
     except (OSError, ValueError):
         return "dns_recovery"
@@ -193,6 +212,7 @@ def connect(host):
         request("configure", host)
         if request("connect") != "connected" or request("state") != "connected":
             raise ValueError
+        recovery.confirm(unit_info)
         return "connected"
     except Exception:
         return finish_cleanup(failed=True)

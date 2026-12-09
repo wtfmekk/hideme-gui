@@ -46,3 +46,5 @@ Dev4 adds passive local observations and DNS-content restoration checks. The GUI
 ## Dev5 validation tools
 
 Run hideme-gui-leak-check as a normal user for a local-only route and resolver diagnostic. The authorized terminal-only hideme-gui-live test-hold command deliberately removes the connected tunnel while leaving upstream leak-prevention routing installed for controlled testing. It may interrupt your network; do not run it casually or remotely. Follow [the staged validation guide](docs/validation.md) and use explicit disconnect/recovery afterward. No automated external probes or claim of verified leak protection.
+
+Dev6 adds experimental same-boot journal-based recovery for confirmed managed sessions. Explicit administrator-authorized Disconnect/recovery can reconcile recorded orphan resources and restore matching DNS contents. Do not test destructive failures on a primary machine before VM validation. See [connections](docs/connections.md) and [validation](docs/validation.md).

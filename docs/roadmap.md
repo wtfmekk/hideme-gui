@@ -57,3 +57,12 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - Local dual-stack route and configured resolver diagnostic, loopback hold structure checks, and authorized terminal-only routed hold test.
 - Staged validation guide for real egress, DNS leakage, controlled hold, crash and timeout; VM-first for destructive fault injection. No raw network identifiers in diagnostic output, no auto repair.
 - Hard-crash recovery, DNS leak and kill-switch packet testing not yet validated. Normal flow remains experimental and simulation remains default.
+
+## 0.0.6.dev5 target results
+- Controlled hold blocked both tested ipify HTTPS requests; dual-stack loopback hold routes were present and explicit recovery returned the baseline. Direct Cloudflare probes were inconclusive.
+- Firefox extended DNS leak test showed no Australian resolvers after manually disabling DoH; hide.me checker reported the selected US exit despite another database labeling the address Swiss. This is browser-specific evidence, not a system-wide leak guarantee.
+- SIGKILL left vpn, table 55555 and both policy rules behind. GUI detected recovery required and blocked reconnection; explicit cleanup failed. User later confirmed clear state. Real timeout recovery remains unverified.
+
+## 0.0.6.dev6 (awaiting target validation)
+- Same-boot root-only recovery journal, resolver backup and exact managed session inventory; tagged WireGuard link.
+- Explicit authorized recovery of recorded residue only; refuse unconfirmed sessions or foreign changes. No automatic repair and no blanket flush. VM-first testing.
