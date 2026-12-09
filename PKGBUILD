@@ -1,0 +1,49 @@
+# Local development package; builds the committed HEAD of this checkout.
+# Review the PKGBUILD and source before installing; do not run makepkg as root.
+pkgname=hideme-gui-dev
+pkgver=0.0.4.dev0
+pkgrel=1
+pkgdesc='Unofficial hide.me mock GUI and experimental read-only status helper'
+arch=('any')
+url='https://github.com/wtfmekk/hideme-gui'
+# No project license has been selected yet; local testing only.
+depends=('python' 'pyside6' 'polkit')
+makedepends=('git')
+optdepends=('hide-client: official VPN backend for live read-only diagnostics')
+source=()
+
+prepare() {
+    rm -rf -- "$srcdir/hideme-gui"
+    mkdir -p "$srcdir/hideme-gui"
+    # Snapshot only committed files, not credentials or other local files.
+    git -C "$startdir" archive --format=tar HEAD | bsdtar -xf - -C "$srcdir/hideme-gui"
+    grep -Fx 'version = "0.0.4.dev0"' "$srcdir/hideme-gui/pyproject.toml" >/dev/null
+}
+
+check() {
+    cd "$srcdir/hideme-gui"
+    PYTHONPATH=src python -m unittest discover -s tests -v
+}
+
+package() {
+    cd "$srcdir/hideme-gui"
+    local module
+    local app="$pkgdir/usr/lib/hideme-gui/app/hideme_gui"
+    local private="$pkgdir/usr/lib/hideme-gui/private/hideme_gui"
+    # Explicit allowlist. No local files, caches or credentials.
+    for module in __init__.py __main__.py backend.py mock.py crash.py helper_client.py diagnostics.py install_check.py; do
+        install -Dm644 "src/hideme_gui/$module" "$app/$module"
+    done
+    for module in __init__.py backend.py privileged.py; do
+        install -Dm644 "src/hideme_gui/$module" "$private/$module"
+    done
+    install -Dm755 packaging/polkit/status-helper "$pkgdir/usr/lib/hideme-gui/status-helper"
+    install -Dm644 packaging/polkit/org.hideme_gui.status.policy "$pkgdir/usr/share/polkit-1/actions/org.hideme_gui.status.policy"
+    install -Dm755 packaging/bin/hideme-gui "$pkgdir/usr/bin/hideme-gui"
+    install -Dm755 packaging/bin/hideme-gui-status "$pkgdir/usr/bin/hideme-gui-status"
+    install -Dm755 packaging/bin/hideme-gui-check "$pkgdir/usr/bin/hideme-gui-check"
+    install -Dm644 packaging/hideme-gui.desktop "$pkgdir/usr/share/applications/hideme-gui.desktop"
+    for module in privacy security installation; do
+        install -Dm644 "docs/$module.md" "$pkgdir/usr/share/doc/hideme-gui/$module.md"
+    done
+}

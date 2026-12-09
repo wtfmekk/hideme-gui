@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=hide.me GUI (Development)
+Comment=Unofficial mock VPN interface
+Exec=/usr/bin/hideme-gui
+Icon=network-vpn
+Terminal=false
+Categories=Network;

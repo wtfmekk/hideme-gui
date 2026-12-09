@@ -1,0 +1,55 @@
+# Arch/CachyOS development installation
+
+Version 0.0.4.dev0. This is a local test package, not an AUR release or production VPN. It does not connect or disconnect any VPN.
+
+## Build and inspect
+
+From the repository root on the develop branch, as a normal user:
+
+```sh
+git pull --ff-only origin develop
+git status --short
+PYTHONPATH=src python -m unittest discover -s tests -v
+makepkg -s
+```
+
+Install base-devel and git if makepkg/build utilities are missing. The PKGBUILD uses a local committed HEAD snapshot, with no remote source download, and runs tests in check(). Review the PKGBUILD and committed source first. Do not run makepkg as root. The project does not yet have a selected distribution license or signed/reproducible release.
+
+Use `makepkg --packagelist` to see the exact built filename. Inspect it with `pacman -Qlp /path/to/package.pkg.tar.zst`. Install that exact file using `sudo pacman -U /path/to/package.pkg.tar.zst`. Do not install if the package contains unexpected files. Run:
+
+```sh
+hideme-gui-check
+pacman -Qkk hideme-gui-dev
+```
+
+Expect all helper path checks to return OK. The installed GUI is available as hideme-gui or in the application launcher, and remains in mock mode.
+
+## Live read-only status and authorization
+
+Keep the upstream development service in its existing root-only directory. If it is not already running, in a separate terminal:
+
+```sh
+sudo install -d -m 0700 -o root -g root /run/hideme-dev
+sudo hide.me --ca /usr/share/hide.me/CA.pem -t /etc/hide.me/accessToken.txt --caddr /run/hideme-dev/control.sock service
+```
+
+Do not start a second instance if one is already running. This should be service mode only, not connect. The helper cannot modify networking. Do not run raw configuration/token queries or share raw state responses. If testing with another VPN connected, do not issue any upstream routing or connect commands.
+
+In a normal desktop terminal (no sudo):
+
+```sh
+pkaction --action-id org.hideme_gui.status --verbose
+hideme-gui-status
+```
+
+Check that active defaults show auth_admin and other/inactive show no. First cancel the administrator prompt: expect Service access denied. Run again and authenticate through the desktop PolicyKit dialog: expect {"state": "clean", "rx": null, "tx": null} if the backend is idle, followed by the protection disclaimer. A connected or routed backend may return a different known state; do not infer protection from it. If no prompt appears, report that instead of assuming the policy works. If the service is absent, an authorized request should report Service unavailable. Do not change permissions to make the diagnostic work.
+
+Also verify a direct normal-user invocation of /usr/lib/hideme-gui/status-helper exits with status 2 and no output. Inactive-session denial needs a separate test in an appropriately inactive session; local policy overrides and authentication agents may affect prompts.
+
+## Uninstall
+
+```sh
+sudo pacman -R hideme-gui-dev
+```
+
+This removes package-owned files, not your existing hide.me service, its token, Proton VPN or local user crash reports. Stop the manually launched idle test service with Ctrl+C in its original terminal if desired. No network changes are performed by package install/uninstall.

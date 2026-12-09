@@ -1,29 +1,25 @@
 # Roadmap
 
 ## Verified on target machine
-- hide-client 0.9.14-1 supports service mode and returns clean over the protected development socket.
-- Python 3.14 and PySide6 launch the unprivileged GUI on CachyOS.
-- All 16 v0.0.2 unit tests passed in 0.006s; mock connection works (user-reported).
+- hide-client 0.9.14-1 service mode returns clean on protected socket.
+- Python 3.14 and PySide6 launch the GUI on CachyOS.
+- v0.0.2: 16 tests passed, mock connections work.
+- v0.0.3: 34 tests passed in 0.011s; missing helper reports Service unavailable.
 
-## Implemented in 0.0.3.dev0
-- Experimental one-shot, read-only privileged helper and PolicyKit policy.
-- Fixed upstream socket, no caller-controlled parameters, root-only socket directory checks.
-- Strict sanitized response contract and unprivileged diagnostic client.
-- Additional offline authorization and protocol tests. No privileged installation or live PolicyKit verification yet.
+## Implemented in 0.0.4.dev0
+- Local Arch PKGBUILD with explicit package manifest and offline check().
+- Root-only helper with isolated private modules and ownership checks.
+- Installed launchers, desktop entry and unprivileged installation inspection.
+- Documented live read-only authorization, cancellation and uninstallation tests.
 
 ## Next
-1. Run the expanded offline tests on CachyOS.
-2. Review and package helper and policy into root-owned system paths; verify real PolicyKit prompts, denial, cancellation and socket access on the target.
-3. Verify installed API contract; design separate authorized state-changing actions and secure credential flow.
-4. Implement authentication and real connection management only after security review.
-5. Test DNS restoration, kill switch, IPv4/IPv6 leaks and failure handling.
-6. Integrate real mode and package for distribution.
+1. Validate package build, install, ownership checks, PolicyKit denial/cancellation and authorized status on CachyOS.
+2. Design secure authentication and separate authorized state-changing operations.
+3. Implement real connection management only after security review.
+4. Test DNS restoration, kill switch, IPv4/IPv6 leaks and failure handling.
+5. Integrate real GUI mode and prepare release packaging.
 
 ## Blockers
-Live authentication previously returned HTTP 401 or timed out. No live VPN connection has been verified. Do not loosen the root-only development socket permissions. The GUI stays in mock mode; the helper only reads status.
+Live authentication previously returned HTTP 401 or timed out. No live VPN connection has been verified. Package and real PolicyKit authorization remain untested. The GUI stays in mock mode; the helper reads status only. No telemetry or automatic crash uploads.
 
-## Local mock UI and tests
-Install `pyside6` via pacman; run `PYTHONPATH=src python -m hideme_gui` as a normal user.
-Run `PYTHONPATH=src python -m unittest discover -s tests -v` from the checkout. No root, Qt, internet or real VPN required.
-
-Upstream API reference: https://github.com/eventure/hide.client.linux/blob/master/serviceScripts/api.md (current upstream, not a guarantee of behavior in 0.9.14).
+See [installation](installation.md), [security](security.md) and [privacy](privacy.md).

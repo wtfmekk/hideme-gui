@@ -163,4 +163,4 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(action.findtext("defaults/allow_active"), "auth_admin")
         self.assertEqual(action.findtext("annotate"), COMMAND[1])
         self.assertEqual(action.find("annotate").get("key"), "org.freedesktop.policykit.exec.path")
-        self.assertTrue((root / "packaging/polkit/status-helper").read_text().startswith("#!/usr/bin/python3 -I\n"))
+        self.assertTrue((root / "packaging/polkit/status-helper").read_text().startswith("#!/usr/bin/python3 -IS\n"))

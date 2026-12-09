@@ -6,7 +6,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
-APP_VERSION = "0.0.3.dev0"
+APP_VERSION = "0.0.4.dev0"
 _MODULES = {"__main__.py", "backend.py", "mock.py", "crash.py", "diagnostics.py", "helper_client.py"}
 _KINDS = {RuntimeError, ValueError, TypeError, AttributeError, OSError,
           ImportError, KeyError, IndexError, AssertionError, MemoryError}

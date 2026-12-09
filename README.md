@@ -25,7 +25,7 @@ Tests use temporary local sockets and simulated states, not VPN accounts or serv
 
 ## Privileged status helper (development only)
 
-A proposed PolicyKit-authorized status helper is included for security testing. It cannot connect, disconnect or change settings. It is not installed by the Python package and must not be run with sudo from the checkout. See [security design](docs/security.md).
+An experimental Arch package installs the read-only PolicyKit status helper into root-owned system paths. It cannot connect, disconnect or change settings. Build and review it as a normal user before installing with pacman. See [installation and live validation](docs/installation.md) and [security design](docs/security.md). Do not run checkout code as root.
 
 ## Privacy
 

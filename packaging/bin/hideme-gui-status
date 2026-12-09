@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -I
+import os
+import sys
+if os.geteuid() == 0:
+    raise SystemExit("Run as a normal user.")
+sys.path.insert(0, "/usr/lib/hideme-gui/app")
+from hideme_gui.diagnostics import main
+raise SystemExit(main())
