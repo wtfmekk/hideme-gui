@@ -7,13 +7,19 @@
 - v0.0.3: 34 tests passed in 0.011s; missing helper reports Service unavailable.
 - v0.0.4: 45 tests passed in 0.014s, package built and installed, eight ownership/mode checks passed, pacman found zero altered files, PolicyKit registered with intended defaults, direct unprivileged helper invocation exited 2, authorized status returned clean and a denied request returned Service access denied (user-reported). Inactive-session enforcement and a full security audit remain outstanding.
 
-## Implemented in 0.0.5.dev0 (awaiting testing)
+## Implemented in 0.0.5.dev0
 - Separate PolicyKit token check/refresh helper with safe file checks, fixed official CLI renewal, staged replacement and coarse responses.
 - No credential login, token fabrication or automatic anonymous issuance. Existing token required by v0.9.14. Live connection/cleanup deferred pending review and token testing.
 
+- User verified missing token handling for check and refresh; generic free endpoint returned HTTP 401. Full v0.0.5 suite and successful renewal not yet confirmed.
+
+## Implemented in 0.0.6.dev0 (awaiting testing)
+- Offline connection workflow and version-specific request/response contract, GUI failure scenario selector, one renewal retry, cancellation and confirmed simulated cleanup.
+- No live connect, disconnect, or routing mutation adapter. See [connections](connections.md).
+
 ## Upcoming
 - Validate token helper on CachyOS and identify an officially supported initial token provisioning method. No username/password sign-in or registration.
-- 0.0.6: separately authorized real connect/disconnect and cleanup after security review.
+- Live connect/disconnect and cleanup remain gated on legitimate token, authorization design, upstream configuration/timeout reconciliation and network recovery verification.
 - 0.0.7: live statistics and connection management.
 - 0.0.8: GUI redesign.
 - 0.0.9: tray and settings.

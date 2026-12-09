@@ -2,7 +2,7 @@
 
 An unofficial, lightweight Linux desktop frontend for hide.me VPN using Python and Qt 6 (PySide6). Not affiliated with hide.me.
 
-**Status:** early development, offline mock GUI; experimental status and token renewal helpers. No real VPN connection or protection is provided by this GUI yet.
+**Status:** early development, offline mock GUI; experimental status and token renewal helpers. No real VPN connection or protection is provided by this GUI yet. The simulation scenario selector tests connection, token rejection and cleanup offline; see [connection workflow](docs/connections.md).
 
 Initial target: CachyOS / Arch Linux, hide-client 0.9.14. Active development is on `develop`.
 

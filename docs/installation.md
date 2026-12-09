@@ -1,6 +1,6 @@
 # Arch/CachyOS development installation
 
-Version 0.0.5.dev0. This is a local test package, not an AUR release or production VPN. It does not connect or disconnect any VPN.
+Version 0.0.6.dev0. This is a local test package, not an AUR release or production VPN. It does not connect or disconnect any VPN.
 
 ## Build and inspect
 
@@ -57,3 +57,7 @@ This removes package-owned files, not your existing hide.me service, its token, 
 ## Token helper
 
 After status checks, follow [tokens](tokens.md). Run hideme-gui-token check first; refresh is an explicit real renewal request and may rotate the token. Neither operation creates a tunnel. Never run checkout code as root.
+
+## Offline connection scenarios
+
+Run hideme-gui and choose a simulation scenario. No real token or running service is required. See [connections](connections.md). Existing status and explicit token helper commands are unchanged.

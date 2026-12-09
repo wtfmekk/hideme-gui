@@ -23,3 +23,7 @@ Use the upstream client's existing access-token file at /etc/hide.me/accessToken
 ## Separate token renewal action
 
 The token helper is separately authorized, accepts only check or refresh, uses the same isolated root-owned private module path and never forwards arbitrary configuration. It uses the official installed CLI for TLS and pinning, a private staged copy of the existing token, and atomic replacement on confirmed renewal. It never uses username/password or invents tokens. See [tokens](tokens.md). No live tunnel operations are enabled; concurrent external root operations are outside the helper's lock. Upstream logging and server acceptance remain to be verified.
+
+## Offline connection controller
+
+v0.0.6 adds an unprivileged in-memory simulator only. No new root-side modules, privileged policy or live mutation commands. See [connections](connections.md) for the upstream contract and live deployment gates.

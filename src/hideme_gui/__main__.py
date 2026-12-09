@@ -1,10 +1,11 @@
-"""Unprivileged mock-mode GUI; never connects to the real VPN."""
+"""Unprivileged simulation UI. No real tunnel controls are wired."""
 import os
 import sys
 
-from .backend import ConnectionState
 from .crash import install_crash_hook
-from .mock import FREE_SERVERS, MockBackend
+from .mock import FREE_SERVERS
+from .simulation import Scenario, SimulatedService
+from .workflow import PENDING, Stage, Workflow
 
 
 def main():
@@ -17,52 +18,67 @@ def main():
     )
 
     app = QApplication(sys.argv)
-    backend = MockBackend()
+    workflow = Workflow(SimulatedService())
     window = QWidget()
     window.setWindowTitle("hide.me GUI — Development")
-    window.resize(380, 280)
+    window.resize(440, 340)
     layout = QVBoxLayout(window)
     layout.addWidget(QLabel("hide.me — unofficial client"))
     layout.addWidget(QLabel("Mock mode • No real VPN protection"))
     status = QLabel()
+    detail = QLabel()
+    detail.setWordWrap(True)
     layout.addWidget(status)
+    layout.addWidget(detail)
+    layout.addWidget(QLabel("Server"))
     servers = QComboBox()
     for name, host in FREE_SERVERS:
         servers.addItem(name, host)
     layout.addWidget(servers)
+    layout.addWidget(QLabel("Simulation scenario"))
+    scenarios = QComboBox()
+    for scenario in Scenario:
+        scenarios.addItem(scenario.value, scenario.name)
+    layout.addWidget(scenarios)
     button = QPushButton()
     layout.addWidget(button)
     layout.addStretch()
 
     def refresh():
-        phase = backend.phase
-        status.setText("Simulated status: " + phase.value)
-        if backend.error:
-            status.setText("Simulated error: " + backend.error.value)
-        servers.setEnabled(phase in (ConnectionState.DISCONNECTED, ConnectionState.ERROR))
-        button.setEnabled(phase != ConnectionState.DISCONNECTING)
+        stage = workflow.stage
+        status.setText("Simulated: " + stage.value)
+        detail.setText(workflow.detail + "\nSimulated routing state: " + workflow.route_state)
+        editable = stage in (Stage.IDLE, Stage.ERROR)
+        servers.setEnabled(editable)
+        scenarios.setEnabled(editable)
+        button.setEnabled(stage not in (Stage.CLEANUP, Stage.VERIFY))
         button.setText({
-            ConnectionState.CONNECTING: "Cancel simulation",
-            ConnectionState.CONNECTED: "Simulate disconnect",
-            ConnectionState.DISCONNECTING: "Disconnecting…",
-        }.get(phase, "Simulate connect"))
+            Stage.CONNECTED: "Simulate disconnect",
+            Stage.RECOVERY: "Retry simulated cleanup",
+            Stage.CLEANUP: "Cleaning up…",
+            Stage.VERIFY: "Verifying cleanup…",
+        }.get(stage, "Cancel simulation" if stage in PENDING else "Simulate connect"))
 
-    def complete_connect(generation):
-        backend.finish_connect(generation)
-        refresh()
-
-    def complete_disconnect(generation):
-        backend.finish_disconnect(generation)
-        refresh()
+    def schedule(generation):
+        def tick():
+            if workflow.step(generation):
+                refresh()
+                if workflow.stage in PENDING:
+                    schedule(generation)
+        QTimer.singleShot(350, tick)
 
     def toggle():
-        if backend.phase in (ConnectionState.CONNECTING, ConnectionState.CONNECTED):
-            generation = backend.begin_disconnect()
-            QTimer.singleShot(400, lambda: complete_disconnect(generation))
+        nonlocal workflow
+        if workflow.stage in (Stage.IDLE, Stage.ERROR):
+            # A new fake service for each independent test scenario. The
+            # workflow object persists so its generation stays monotonic.
+            workflow.service = SimulatedService(Scenario[scenarios.currentData()])
+            generation = workflow.start(servers.currentData())
         else:
-            generation = backend.begin_connect(servers.currentData())
-            QTimer.singleShot(800, lambda: complete_connect(generation))
+            generation = workflow.stop()
         refresh()
+        if workflow.stage in PENDING:
+            schedule(generation)
 
     button.clicked.connect(toggle)
     refresh()
