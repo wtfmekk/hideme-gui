@@ -1,0 +1,5 @@
+#!/usr/bin/python3 -I
+# Install only as a reviewed root-owned system package, never run from checkout.
+from hideme_gui.privileged import main
+
+raise SystemExit(main())
