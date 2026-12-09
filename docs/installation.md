@@ -1,6 +1,6 @@
 # Arch/CachyOS development installation
 
-Version 0.0.6.dev0. This is a local test package, not an AUR release or production VPN. It does not connect or disconnect any VPN.
+Version 0.0.6.dev1. This is a local test package, not an AUR release or production VPN. It does not connect or disconnect any VPN.
 
 ## Build and inspect
 

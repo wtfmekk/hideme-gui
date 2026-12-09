@@ -20,3 +20,7 @@ Verified against v0.9.14 [control methods](https://github.com/eventure/hide.clie
 No live connect or destroy adapter, privileged launcher, or PolicyKit mutation policy is installed. Real connection implementation needs separately authorized operations, service ownership/serialization across root tools, verified upstream configuration, timeout reconciliation (upstream may continue after client timeout), token cache reload, route and DNS restoration, kill-switch behavior, IPv4/IPv6 leak validation and a legitimate token. The simulator is not evidence of actual network recovery. Never connect two VPNs simultaneously during live testing. The GUI labels every state simulated and does not claim protection.
 
 No telemetry, analytics, account login or additional dependencies.
+
+## Terminal diagnostics (0.0.6.dev1)
+
+Launch `PYTHONPATH=src python -m hideme_gui` or the installed `hideme-gui` in an interactive terminal to see timestamped `[SIM]` messages: scenario, allowlisted simulated server, stages, API operation names, sanitized outcomes, token renewal and cleanup. For non-interactive or redirected output, pass `--simulation-logs` explicitly. Logs use stderr and flush immediately. No automatic log files, raw API bodies, exception messages, token contents or real network traffic. Your terminal, shell redirection or external logging tools may retain the output. Desktop launches without an interactive stderr remain quiet by default.

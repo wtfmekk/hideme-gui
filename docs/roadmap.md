@@ -17,6 +17,9 @@
 - Offline connection workflow and version-specific request/response contract, GUI failure scenario selector, one renewal retry, cancellation and confirmed simulated cleanup.
 - No live connect, disconnect, or routing mutation adapter. See [connections](connections.md).
 
+- v0.0.6 simulation reported working by user; full test output not provided.
+- v0.0.6.dev1: local timestamped terminal diagnostics and log privacy tests; awaiting validation.
+
 ## Upcoming
 - Validate token helper on CachyOS and identify an officially supported initial token provisioning method. No username/password sign-in or registration.
 - Live connect/disconnect and cleanup remain gated on legitimate token, authorization design, upstream configuration/timeout reconciliation and network recovery verification.

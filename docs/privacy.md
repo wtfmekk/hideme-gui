@@ -7,3 +7,5 @@ Unexpected uncaught Python exceptions in the GUI can produce a single local cras
 Location: `$XDG_STATE_HOME/hideme-gui/crash.json`, or `~/.local/state/hideme-gui/crash.json` by default. File mode is 0600. Delete it at any time. Nothing is uploaded; review it before sharing manually. Native Qt crashes, process kills, and some exceptions may not be captured. Operating system and upstream VPN logging are outside this feature.
 
 No remote crash collector or analytics SDK will be added without an explicit design review and user consent. Any future submission must be optional, previewable and off by default.
+
+Simulation terminal diagnostics are local only, enabled for an interactive stderr by default or explicitly with `--simulation-logs`. They contain simulated server selection, fixed operation names, stage transitions and sanitized outcomes, not credentials or raw responses. The app does not save these messages; external terminal/session capture or user redirection may retain them. Crash reporting is unchanged.

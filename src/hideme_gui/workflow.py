@@ -6,6 +6,7 @@ The shipped UI supplies only the in-memory simulated service.
 from dataclasses import dataclass
 from enum import Enum
 import json
+import logging
 
 from .backend import BackendError, ErrorKind, parse_state
 from .mock import FREE_SERVERS
@@ -77,8 +78,9 @@ PENDING = frozenset({Stage.PREFLIGHT, Stage.TOKEN, Stage.CONFIGURE,
 
 class Workflow:
     """One simulated operation per step; stale callbacks are rejected."""
-    def __init__(self, service):
+    def __init__(self, service, logger=None):
         self.service = service
+        self.logger = logger
         self.stage = Stage.IDLE
         self.detail = "Ready"
         self.generation = 0
@@ -87,6 +89,10 @@ class Workflow:
         self._attempted = False
         self._renewed = False
         self._after_cleanup = "idle"
+
+    def _log(self, level, message, *args):
+        if self.logger is not None:
+            self.logger.log(level, message, *args)
 
     def start(self, server):
         if self.stage not in (Stage.IDLE, Stage.ERROR):
@@ -99,27 +105,43 @@ class Workflow:
         self._attempted = self._renewed = False
         self._after_cleanup = "idle"
         self.stage = Stage.PREFLIGHT
+        self._log(logging.INFO, "Connect simulation started; server=%s", self.server)
         return self.generation
 
     def _request(self, request):
-        status, payload = self.service.request(request)
-        return decode_reply(request, status, payload)
+        # Only fixed operation names; never log a request body or raw response.
+        operation = {
+            "/state": "GET /state", "/configuration": "POST /configuration",
+            "/connect": "GET /connect", "/destroy": "GET /destroy",
+        }.get(request.path, "unknown operation")
+        self._log(logging.INFO, "Request: %s", operation)
+        try:
+            status, payload = self.service.request(request)
+            result = decode_reply(request, status, payload)
+        except BackendError as exc:
+            self._log(logging.WARNING, "%s failed: %s", operation, exc.kind.value)
+            raise
+        self._log(logging.INFO, "Response: %s -> %s", operation, result)
+        return result
 
     def _error(self, message):
         self.detail = message
         self.stage = Stage.ERROR
+        self._log(logging.WARNING, "Simulation failed: %s", message)
 
     def _cleanup(self, after, message):
         self.detail = message
         self._after_cleanup = after
         self.route_state = "unknown"
         self.stage = Stage.CLEANUP
+        self._log(logging.INFO, "Cleanup scheduled; next=%s; reason=%s", after, message)
 
     def stop(self):
         """Cancel a simulation or disconnect; no stale timer can complete it."""
         if self.stage not in PENDING | {Stage.CONNECTED, Stage.RECOVERY}:
             raise BackendError(ErrorKind.INVALID_STATE)
         self.generation += 1
+        self._log(logging.INFO, "Stop requested; stage=%s", self.stage.name)
         if self._attempted:
             self._cleanup("idle", "Cancellation/disconnection requested")
         else:
@@ -127,12 +149,14 @@ class Workflow:
             # externally owned session or claim a previously unknown state.
             self.stage = Stage.IDLE
             self.detail = "Simulation stopped before tunnel request"
+            self._log(logging.INFO, "Stopped before tunnel request; no cleanup needed")
         return self.generation
 
     def step(self, generation):
         if generation != self.generation or self.stage not in PENDING:
             return False
         stage = self.stage
+        self._log(logging.INFO, "Stage: %s", stage.name)
         try:
             if stage == Stage.PREFLIGHT:
                 self.route_state = self._request(STATE)
@@ -141,7 +165,9 @@ class Workflow:
                 else:
                     self.stage = Stage.TOKEN
             elif stage == Stage.TOKEN:
-                if self.service.token_check() != "present":
+                present = self.service.token_check() == "present"
+                self._log(logging.INFO, "Token readiness: %s", "present (unverified)" if present else "unavailable")
+                if not present:
                     self._error("No usable token; initial provisioning unavailable")
                 else:
                     self.stage = Stage.CONFIGURE
@@ -180,7 +206,10 @@ class Workflow:
                         self.detail = "Simulated cleanup confirmed"
             elif stage == Stage.RENEW:
                 self._renewed = True
-                if self.service.token_renew() == "renewed":
+                renewed = self.service.token_renew() == "renewed"
+                self._log(logging.INFO if renewed else logging.WARNING,
+                          "Token renewal: %s", "accepted" if renewed else "rejected or unavailable")
+                if renewed:
                     self.stage = Stage.PREFLIGHT
                     self.detail = "Simulated renewal accepted; retrying once"
                 else:
@@ -199,4 +228,8 @@ class Workflow:
                 self.detail = "Cleanup not confirmed; retry cleanup"
             else:
                 self._error(exc.kind.value)
+        level = logging.WARNING if self.stage in (Stage.ERROR, Stage.RECOVERY) else logging.INFO
+        self._log(level, "Transition: %s -> %s; routing=%s", stage.name, self.stage.name, self.route_state)
+        if self.stage in (Stage.CONNECTED, Stage.IDLE, Stage.RECOVERY):
+            self._log(level, "%s", self.detail)
         return True

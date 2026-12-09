@@ -5,6 +5,7 @@ import sys
 from .crash import install_crash_hook
 from .mock import FREE_SERVERS
 from .simulation import Scenario, SimulatedService
+from .simulation_log import terminal_logger
 from .workflow import PENDING, Stage, Workflow
 
 
@@ -17,8 +18,14 @@ def main():
         QApplication, QWidget, QVBoxLayout, QLabel, QComboBox, QPushButton,
     )
 
-    app = QApplication(sys.argv)
-    workflow = Workflow(SimulatedService())
+    # Strip our option before handing arguments to Qt.
+    force_logs = "--simulation-logs" in sys.argv[1:]
+    args = [sys.argv[0], *(arg for arg in sys.argv[1:] if arg != "--simulation-logs")]
+    logger = terminal_logger(enabled=True if force_logs else None)
+    app = QApplication(args)
+    workflow = Workflow(SimulatedService(), logger=logger)
+    if logger:
+        logger.info("Offline simulation ready; no real VPN protection")
     window = QWidget()
     window.setWindowTitle("hide.me GUI — Development")
     window.resize(440, 340)
@@ -72,7 +79,10 @@ def main():
         if workflow.stage in (Stage.IDLE, Stage.ERROR):
             # A new fake service for each independent test scenario. The
             # workflow object persists so its generation stays monotonic.
-            workflow.service = SimulatedService(Scenario[scenarios.currentData()])
+            selected = Scenario[scenarios.currentData()]
+            workflow.service = SimulatedService(selected)
+            if logger:
+                logger.info("Scenario: %s", selected.name)
             generation = workflow.start(servers.currentData())
         else:
             generation = workflow.stop()
