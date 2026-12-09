@@ -22,7 +22,7 @@ def decode_result(code, raw):
 def main():
     args = sys.argv[1:]
     if os.geteuid() == 0 or not valid_args(args):
-        print("Usage (normal user): hideme-gui-live status|disconnect|connect free-us")
+        print("Usage (normal user): hideme-gui-live status|disconnect|test-hold|connect free-us")
         return 2
     if not os.path.isfile(COMMAND[1]):
         print(MESSAGES["unavailable"])
@@ -37,4 +37,4 @@ def main():
     except OSError:
         code = "unavailable"
     print("[LIVE] " + MESSAGES[code])
-    return 0 if code in ("connected", "stopped", "stopped_dns_verified") else 1
+    return 0 if code in ("connected", "stopped", "stopped_dns_verified", "hold_routed") else 1

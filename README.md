@@ -42,3 +42,7 @@ After installing the reviewed package, use `hideme-gui-preflight` in a terminal 
 After reviewing/installing the development package, launch `hideme-gui --live`. Use Check status before Connect, then Disconnect/recovery. Every action requires administrator authorization. The normal GUI remains a simulation. Read [connection workflow](docs/connections.md) before testing; a live tunnel may interrupt your internet and leak tests are pending.
 
 Dev4 adds passive local observations and DNS-content restoration checks. The GUI does not need repeated administrator prompts for monitoring; explicit mutations still require authorization. See the [connection workflow](docs/connections.md) for limitations and recovery.
+
+## Dev5 validation tools
+
+Run hideme-gui-leak-check as a normal user for a local-only route and resolver diagnostic. The authorized terminal-only hideme-gui-live test-hold command deliberately removes the connected tunnel while leaving upstream leak-prevention routing installed for controlled testing. It may interrupt your network; do not run it casually or remotely. Follow [the staged validation guide](docs/validation.md) and use explicit disconnect/recovery afterward. No automated external probes or claim of verified leak protection.

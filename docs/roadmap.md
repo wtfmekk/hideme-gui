@@ -46,7 +46,14 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 
 - User verified actual GUI connection and disconnection, administrator denial, IPv4/IPv6 external traffic via vpn, original IPv4 and resolver file contents restoration, and known routing cleanup. Unexpected failures and leaks remain unverified.
 
-## 0.0.6.dev4 (awaiting target validation)
+## 0.0.6.dev4 (normal and external stop validated)
 - Unprivileged passive monitoring, observed routed time, interface counters and recovery latch.
 - Root-side DNS fingerprint comparison and conservative failure reconciliation.
 - No automatic repair/reconnect; fault injection and leak validation still required.
+
+- User confirmed normal GUI connection/disconnection, monitoring, resolver fingerprint match, external graceful stop detection, recovery latch and release after explicit recovery.
+
+## 0.0.6.dev5 (awaiting target validation)
+- Local dual-stack route and configured resolver diagnostic, loopback hold structure checks, and authorized terminal-only routed hold test.
+- Staged validation guide for real egress, DNS leakage, controlled hold, crash and timeout; VM-first for destructive fault injection. No raw network identifiers in diagnostic output, no auto repair.
+- Hard-crash recovery, DNS leak and kill-switch packet testing not yet validated. Normal flow remains experimental and simulation remains default.

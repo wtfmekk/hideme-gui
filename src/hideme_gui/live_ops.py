@@ -95,7 +95,7 @@ def request(operation, host=None):
     if operation == "configure" and host in HOSTS:
         method, path = "POST", "/configuration"
         body = json.dumps({"Rest": {"Host": host + ".hideservers.net"}}).encode("ascii")
-    elif operation in ("state", "connect", "destroy") and host is None:
+    elif operation in ("state", "connect", "destroy", "disconnect") and host is None:
         method, path, body = "GET", "/" + operation, None
     else:
         raise ValueError
@@ -103,7 +103,7 @@ def request(operation, host=None):
     if active != "active" or sub != "running" or pid <= 0:
         raise ValueError
     check_socket(SOCKET)
-    conn = OwnedConnection(pid, 45 if operation in ("connect", "destroy") else 5)
+    conn = OwnedConnection(pid, 45 if operation in ("connect", "destroy", "disconnect") else 5)
     try:
         conn.request(method, path, body=body, headers={
             "Connection": "close", "Content-Type": "application/json"})
@@ -198,6 +198,25 @@ def connect(host):
         return finish_cleanup(failed=True)
 
 
+def test_hold():
+    """Explicit lab operation: remove peer/routes but retain upstream hold rules.
+
+    Only our dedicated connected backend, with a pending DNS baseline. Never
+    auto-reconnect, stop or destroy on an uncertain reply; report recovery.
+    """
+    info = unit_info()
+    if info[0] != "active" or info[1] != "running" or info[2] <= 0:
+        return "hold_blocked"
+    if not dns_guard.pending() or request("state") != "connected":
+        return "hold_blocked"
+    try:
+        if request("disconnect") == "routed" and request("state") == "routed":
+            return "hold_routed"
+    except Exception:
+        pass
+    return "recovery"
+
+
 def dispatch(args):
     if not valid_args(args):
         return "unavailable"
@@ -207,6 +226,8 @@ def dispatch(args):
                 return connect(args[1])
             if args[0] == "disconnect":
                 return finish_cleanup()
+            if args[0] == "test-hold":
+                return test_hold()
             return status()
     except BlockingIOError:
         return "busy"

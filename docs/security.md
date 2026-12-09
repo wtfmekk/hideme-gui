@@ -39,3 +39,7 @@ The dedicated live helper is installed root-owned, isolated and separately autho
 ## Dev4 local observations
 
 The new monitor runs as the normal user and reads only fixed local systemd/ip/sysfs data, returns coarse state and optional counters, and never accesses the privileged socket. The root helper retains existing PolicyKit authorization and operation locking. It stores a root-only, runtime-only resolver content fingerprint, never raw DNS contents or fingerprints in replies/logs. It will not restore or overwrite resolver settings. Failure to reconcile blocks new connection attempts; external root tools remain outside the lock. No guarantee of kill-switch behavior or complete leak detection is made.
+
+## Dev5 test boundary
+
+The additional read-only leak-check command accepts no arguments and returns coarse route classifications for fixed destinations, hold-rule presence and configured resolver routing without raw identifiers or external network traffic. The existing separately authorized live helper accepts the exact test-hold action with no arguments, only for its own active connected service and pending DNS baseline. It calls the fixed upstream disconnect endpoint and verifies routed state; it never grants raw API access or enables arbitrary inputs. This intentionally interrupts the tunnel and may block internet. It is a lab-only terminal action, not an automatic or GUI feature. Explicit disconnect/recovery remains necessary. No new privilege policy, automatic DNS repair, route flushing or external probes. See [validation](validation.md).

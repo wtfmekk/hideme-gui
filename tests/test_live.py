@@ -158,3 +158,60 @@ class LiveTests(unittest.TestCase):
     def test_reset_failed_only_after_clear(self, snap, ctl, info):
         self.assertTrue(o.cleanup())
         ctl.assert_called_once_with("reset-failed")
+
+    def test_hold_allowlist(self):
+        self.assertTrue(p.valid_args(["test-hold"]))
+        self.assertFalse(p.valid_args(["test-hold", "free-us"]))
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "request")
+    def test_hold_stopped_blocked(self, req, info):
+        self.assertEqual(o.test_hold(), "hold_blocked")
+        req.assert_not_called()
+
+    @patch.object(o, "unit_info", return_value=ACTIVE)
+    @patch.object(o, "request")
+    def test_hold_without_baseline_blocked(self, req, info):
+        self.assertEqual(o.test_hold(), "hold_blocked")
+        req.assert_not_called()
+
+    @patch.object(o, "unit_info", return_value=ACTIVE)
+    @patch.object(o, "request", return_value="routed")
+    def test_hold_requires_connected(self, req, info):
+        o.dns_guard.pending.return_value = True
+        self.assertEqual(o.test_hold(), "hold_blocked")
+        req.assert_called_once_with("state")
+
+    @patch.object(o, "unit_info", return_value=ACTIVE)
+    @patch.object(o, "request", side_effect=["connected", "routed", "routed"])
+    @patch.object(o, "systemctl")
+    def test_hold_leaves_backend_running(self, ctl, req, info):
+        o.dns_guard.pending.return_value = True
+        self.assertEqual(o.test_hold(), "hold_routed")
+        self.assertEqual([call.args for call in req.call_args_list],
+                         [("state",), ("disconnect",), ("state",)])
+        ctl.assert_not_called()
+
+    @patch.object(o, "unit_info", return_value=ACTIVE)
+    @patch.object(o, "request", side_effect=["connected", TimeoutError])
+    @patch.object(o, "cleanup")
+    def test_hold_timeout_requires_explicit_recovery(self, cleanup, req, info):
+        o.dns_guard.pending.return_value = True
+        self.assertEqual(o.test_hold(), "recovery")
+        cleanup.assert_not_called()
+
+    @patch.object(o, "unit_info", return_value=ACTIVE)
+    @patch.object(o, "request", side_effect=["connected", "routed", "connected"])
+    def test_hold_lost_state_not_success(self, req, info):
+        o.dns_guard.pending.return_value = True
+        self.assertEqual(o.test_hold(), "recovery")
+
+    @patch.object(o, "unit_info", return_value=STOPPED)
+    @patch.object(o, "snapshot", return_value=CLEAR)
+    @patch.object(o, "systemctl", return_value=subprocess.CompletedProcess([], 0))
+    @patch.object(o, "request", side_effect=["clean", True, TimeoutError])
+    @patch.object(o, "cleanup", return_value=True)
+    def test_connect_request_timeout_reconciles_dns(self, cleanup, req, ctl, snap, info):
+        o.dns_guard.verify_and_clear.return_value = "match"
+        self.assertEqual(o.connect("free-us"), "failed_dns_verified")
+        cleanup.assert_called_once_with(force_stop=True)
