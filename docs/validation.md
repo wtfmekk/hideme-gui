@@ -99,3 +99,11 @@ Connect normally, accumulate session data, then select another country and confi
 
 ## Dev1-5 gated switching
 The earlier ordinary switching validation is superseded by the VM-only candidate. Follow [guarded-switch-lab](guarded-switch-lab.md). The default unconfigured path must refuse switching without teardown. Run synthetic guard tests and existing regression suite; only VM packet captures and explicit recovery checks can validate the actual guard, and no alpha readiness claim is justified yet.
+
+## 0.0.8.dev2 live GUI regression (ordinary unmarked backend only)
+With the old GUI closed and backend disconnected, run the full unit suite and install the reviewed committed package. Run install-check and preflight. Do not enable the experimental switch guard on the host.
+1. Launch hideme-gui --live; confirm compact layout, pinned experimental warning, known idle state, searchable fixed locations, and recovery/status in Details. Scroll only if content requires it.
+2. Connect normally; observe authorization, progress, then routed indicator and requested location. Verify rates react to ordinary user traffic, session duration increases and received/sent accumulate. No fake values in idle or pending states.
+3. With a connected session, authorize Check status in Details; observe stats/identity continuity. Deny a separate authorized disconnect; ensure monitoring and requested location remain intact.
+4. Disconnect normally, verify stats and requested location clear, known routes/DNS cleanup and normal Internet. Reconnect and observe fresh counters; test cooperative cancellation during a new connection, if it offers a safe cancellation boundary.
+5. Optionally verify experimental switching refusal on the unconfigured backend only, not guard activation. Never enable the VM-only gate on the host. Report screenshots and coarse log results; no raw identifiers or secrets. These are UX/ordinary regression checks, not packet protection validation.

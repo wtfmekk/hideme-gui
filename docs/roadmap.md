@@ -133,3 +133,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 ## 0.0.8.dev1-2 (visual refinement)
 - User supplied actual simulation screenshots in disconnected, pending and connected states; green and blue status indicators displayed correctly. Refine compact dimensions, row spacing and status/selection distinction; retain coloured flags while locked, add local shield/search icons and consolidate location metadata.
 - No privileged changes; VM firewall validation remains deferred. New offscreen widget checks pending target execution.
+
+## 0.0.8.dev2 (live presentation and target validation)
+- User accepted the compact visual direction after simulation previews. Move live warning into a pinned footer; keep simulation explicit. Simplify main controls, retain full monitor details and explicit recovery access, and preserve uninterrupted healthy session display during read-only connected status confirmation.
+- Continue using existing real passive counters, requested-location identity, authorization and cooperative cancellation. No new networking operations, firewall policy or privilege changes. VM guarded-switch tests remain deferred.
+- Unit suite and installed live GUI regression checks pending target execution.

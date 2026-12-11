@@ -7,7 +7,7 @@ from .live_client import COMMAND, decode_result
 from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS, PROGRESS_MESSAGES, ProgressReader, CANCEL_BYTE, CANCEL_RESULTS, CancelControl, SWITCH_UNCHANGED_RESULTS, SWITCH_WARNING, connection_action
 from .monitor import MESSAGES as MONITOR_MESSAGES, parse_reply
 from .session_stats import SessionStats, RequestedServer, Reading
-from .presentation import live_hero
+from .presentation import live_hero, live_subtitle, live_controls
 
 MONITOR = "/usr/bin/hideme-gui-monitor"
 CLEAN_RESULTS = frozenset(("stopped", "stopped_dns_verified", "failed_clean", "failed_dns_verified")) | CANCEL_RESULTS
@@ -36,18 +36,22 @@ class ObservationGate:
             return True
         return False
 
-    def preserve_result(self, operation, code):
+    def preserve_result(self, operation, code, state=None, recovery=False):
         if self.paused:
             return False
         if code == "denied":
             return not self.started
+        if operation == "status" and code == "connected":
+            # Read-only confirmation cannot recreate a lost observation or
+            # clear a recovery latch. Preserve only the current routed display.
+            return state == "routes" and not recovery
         return operation == "switch" and code in SWITCH_UNCHANGED_RESULTS
 
 
 def build_window():
     from PySide6.QtCore import QProcess, QTimer
     from PySide6.QtWidgets import QWidget, QPushButton, QMessageBox
-    from .dashboard import Dashboard
+    from .dashboard import Dashboard, label
 
     class Window(QWidget):
         def closeEvent(self, event):
@@ -73,7 +77,9 @@ def build_window():
     window.setWindowTitle("hide.me GUI — Experimental live")
     view = Dashboard(window, SERVERS, live=True, default_index=len(SERVERS) - 1)
     status, action, servers = view.status, view.action, view.servers
-    status.setText(MONITOR_MESSAGES["unknown"])
+    status.setText(live_subtitle("unknown", False, False, None))
+    observation_detail = label(MONITOR_MESSAGES["unknown"], "muted", True)
+    view.details_layout.addWidget(observation_detail)
     action.setText("No authorized operation yet.")
     view.set_requested(None)
     connect = QPushButton("Connect")
@@ -83,9 +89,11 @@ def build_window():
     inspect = QPushButton("Check status (authorized)")
     view.add_action(connect, primary=True)
     view.add_action(disconnect)
-    cancel.setMinimumHeight(39)
-    view.layout.insertWidget(view.layout.indexOf(action), cancel)
+    view.add_action(cancel, primary=True)
+    recover_button = QPushButton("Disconnect / recovery")
+    recover_button.setToolTip("Explicit cleanup, including when no tunnel routes are observed.")
     view.details_layout.addWidget(inspect)
+    view.details_layout.addWidget(recover_button)
 
     process = QProcess(window)
     process.setProgram(COMMAND[0])
@@ -123,26 +131,25 @@ def build_window():
         return connection_action(observed[0], busy[0], recovery[0], current, servers.currentData())
 
     def buttons():
-        kind = selected_action()
-        routed = observed[0] == "routes" and not recovery[0]
+        controls = live_controls(observed[0], recovery[0], busy[0], observation.paused,
+                                 operation[0], selected_action(), cancellation.available,
+                                 cancellation.requested)
         view.set_hero(*live_hero(observed[0], recovery[0], observation.paused, operation[0]))
-        connect.setText("Switch (experimental)" if routed or operation[0] == "switch" else "Connect")
-        connect.setEnabled(kind is not None)
-        # Disconnect stays reachable in every state, including idle/unknown:
-        # stale journals or guard residue may need explicit recovery.
-        connect.setVisible(observed[0] == "idle" and not recovery[0] or
-                           routed and (kind == "switch" or operation[0] == "switch"))
-        disconnect.setText("Disconnect" if routed else "Disconnect / recovery")
-        view.primary(connect, not routed)
-        view.primary(disconnect, routed or recovery[0] or observed[0] != "idle")
-        servers.setEnabled(not busy[0] and not recovery[0] and observed[0] in ("idle", "routes"))
-        disconnect.setEnabled(not busy[0])
-        inspect.setEnabled(not busy[0])
-        is_connecting = busy[0] and operation[0] in ("connect", "switch")
-        cancel.setVisible(is_connecting)
-        cancel.setEnabled(is_connecting and cancellation.available)
-        cancel.setText("Cancellation requested…" if cancellation.requested else
-                       ("Cancel switch" if operation[0] == "switch" else "Cancel connection"))
+        status.setText(live_subtitle(observed[0], recovery[0], observation.paused, operation[0]))
+        connect.setText(controls.connect_text)
+        connect.setVisible(controls.connect_visible)
+        connect.setEnabled(controls.connect_enabled)
+        disconnect.setText(controls.disconnect_text)
+        disconnect.setVisible(controls.disconnect_visible)
+        disconnect.setEnabled(controls.disconnect_enabled)
+        cancel.setText(controls.cancel_text)
+        cancel.setVisible(controls.cancel_visible)
+        cancel.setEnabled(controls.cancel_enabled)
+        view.primary(connect, not controls.disconnect_primary)
+        view.primary(disconnect, controls.disconnect_primary)
+        servers.setEnabled(controls.servers_enabled)
+        inspect.setEnabled(controls.details_enabled)
+        recover_button.setEnabled(controls.details_enabled)
 
     def apply(obj):
         state = obj["state"]
@@ -151,7 +158,7 @@ def build_window():
         if state != observed[0]:
             log("Monitor: " + state)
         observed[0] = state
-        status.setText(MONITOR_MESSAGES[state] + (
+        observation_detail.setText(MONITOR_MESSAGES[state] + (
             "\nRecovery required before another connection." if recovery[0] else ""))
         if state == "routes":
             expected_routes[0] = True
@@ -203,7 +210,7 @@ def build_window():
         # Treat contradictory evidence as unknown, not unchanged.
         if code == "denied" and observation.started:
             code = "unavailable"
-        preserve = observation.preserve_result(operation[0], code)
+        preserve = observation.preserve_result(operation[0], code, observed[0], recovery[0])
         busy[0] = False
         observation.reset()
         message = MESSAGES[code]
@@ -236,7 +243,7 @@ def build_window():
             requested.clear()
         operation[0] = requested_name[0] = None
         observed[0] = "unknown"
-        status.setText("Refreshing local observations…")
+        observation_detail.setText("Refreshing local observations…")
         session.reset()
         view.set_reading(Reading())
         view.set_requested(None)
@@ -277,7 +284,7 @@ def build_window():
 
     def pause_observations():
         generation[0] += 1
-        status.setText(("Experimental guarded switch; traffic protection unverified." if operation[0] == "switch"
+        observation_detail.setText(("Experimental guarded switch; traffic protection unverified." if operation[0] == "switch"
                         else "Local monitoring paused during authorized operation.") +
                        ("\nRecovery required before another connection." if recovery[0] else ""))
         session.reset()
@@ -337,6 +344,7 @@ def build_window():
     connect.clicked.connect(connect_or_switch)
     cancel.clicked.connect(request_cancel)
     disconnect.clicked.connect(lambda: start(["disconnect"]))
+    recover_button.clicked.connect(lambda: start(["disconnect"]))
     inspect.clicked.connect(lambda: start(["status"]))
     process.readyReadStandardError.connect(progress_ready)
     process.finished.connect(finish)

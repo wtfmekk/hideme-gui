@@ -107,3 +107,20 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(view.server_status.text(), "Simulated: Finland")
         window.close()
         window.deleteLater()
+
+
+    def test_live_banner_moved_to_pinned_footer(self):
+        self.assertIsNone(self.view.mode_banner)
+        self.assertIn("Experimental", self.view.footer_warning.text())
+        self.assertIn("Protection unverified", self.view.footer_warning.text())
+        # Footer must not be a child of the scrollable dashboard body.
+        self.assertIs(self.view.footer_warning.parentWidget().parentWidget(), self.window)
+
+    def test_simulation_retains_explicit_warning(self):
+        from hideme_gui.dashboard import Dashboard
+        window = QWidget()
+        view = Dashboard(window, SERVERS, live=False)
+        self.assertIn("No real VPN protection", view.mode_banner.text())
+        self.assertIn("No VPN protection", view.footer_warning.text())
+        window.close()
+        window.deleteLater()

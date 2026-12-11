@@ -1,4 +1,5 @@
 """Pure visual state mapping; never infer packet protection from observations."""
+from dataclasses import dataclass
 
 
 def live_hero(state, recovery, paused, operation):
@@ -17,3 +18,61 @@ def live_hero(state, recovery, paused, operation):
         "transition": ("Changing connection", "pending"),
         "recovery": ("Recovery required", "warning"),
     }.get(state, ("Status unknown", "warning"))
+
+
+def live_subtitle(state, recovery, paused, operation):
+    if recovery:
+        return "Use Disconnect / recovery before reconnecting."
+    if paused:
+        return "Local observations paused; protection unverified."
+    return {
+        "routes": "IPv4 and IPv6 route samples use VPN.",
+        "idle": "Known VPN routes absent.",
+        "degraded": "Expected tunnel routes missing or unverified.",
+        "transition": "Backend changing state; protection unverified.",
+        "recovery": "Routing residue or backend failure detected.",
+    }.get(state, "Waiting for verified local observations.")
+
+
+@dataclass(frozen=True)
+class LiveControls:
+    connect_visible: bool
+    disconnect_visible: bool
+    cancel_visible: bool
+    connect_text: str
+    disconnect_text: str
+    cancel_text: str
+    connect_enabled: bool
+    disconnect_enabled: bool
+    cancel_enabled: bool
+    servers_enabled: bool
+    details_enabled: bool
+    disconnect_primary: bool
+
+
+def live_controls(state, recovery, busy, paused, operation, kind,
+                  cancel_available, cancel_requested):
+    """Only presentation; kind is the existing controller's allowed action."""
+    routed = state == "routes" and not recovery and not paused
+    idle = state == "idle" and not recovery and not paused
+    connecting = busy and operation in ("connect", "switch")
+    # The main action is Cancel during connect/switch, even when waiting for
+    # authorization. Its enabled state still follows the cooperative gate.
+    show_connect = not connecting and (idle or (routed and kind == "switch"))
+    show_disconnect = not connecting and not idle
+    if busy and operation == "disconnect":
+        show_connect, show_disconnect = False, True
+    cancel_text = ("Cancellation requested…" if cancel_requested else
+                   "Cancel switch" if operation == "switch" else "Cancel connection")
+    return LiveControls(
+        show_connect, show_disconnect, connecting,
+        "Switch (experimental)" if routed else "Connect",
+        "Disconnect" if routed else "Disconnect / recovery",
+        cancel_text,
+        show_connect and not busy and kind is not None,
+        show_disconnect and not busy,
+        connecting and cancel_available,
+        not busy and not recovery and state in ("idle", "routes"),
+        not busy,
+        routed or not idle,
+    )

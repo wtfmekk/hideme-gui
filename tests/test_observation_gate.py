@@ -95,3 +95,13 @@ class ObservationGateTests(unittest.TestCase):
         self.assertTrue(self.gate.preserve_result("switch", "denied"))
         self.assertEqual(stats.observe(sample, 14).seconds, 0)
         self.assertIsNone(server.observe(sample))
+
+
+    def test_connected_status_preserves_only_current_healthy_observation(self):
+        self.gate.observe_stage("status")
+        self.assertTrue(self.gate.preserve_result("status", "connected", "routes", False))
+        self.assertFalse(self.gate.preserve_result("status", "connected", "unknown", False))
+        self.assertFalse(self.gate.preserve_result("status", "connected", "routes", True))
+        self.assertFalse(self.gate.preserve_result("status", "recovery", "routes", False))
+        self.gate.observe_stage("shutdown")
+        self.assertFalse(self.gate.preserve_result("status", "connected", "routes", False))

@@ -340,10 +340,12 @@ class Dashboard:
         header.addWidget(self.details_toggle)
         layout.addLayout(header)
         layout.addWidget(divider())
-        mode = label("EXPERIMENTAL LIVE  •  Leak tests pending" if live else
-                     "SIMULATION  •  No real VPN protection", "muted", True)
-        mode.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(mode)
+        # Keep the simulation banner; live mode uses the pinned footer.
+        self.mode_banner = None
+        if not live:
+            self.mode_banner = label("SIMULATION  •  No real VPN protection", "muted", True)
+            self.mode_banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout.addWidget(self.mode_banner)
         self.power = PowerMark()
         layout.addWidget(self.power, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.title = label("Status unknown" if live else "Disconnected", "heroTitle")
@@ -394,12 +396,23 @@ class Dashboard:
         self.details.hide()
         self.details_toggle.toggled.connect(self._toggle_details)
         layout.addStretch(1)
-        layout.addWidget(divider())
+        # Outside the scrolling area: caveats remain visible even when
+        # Details is expanded or the window is short.
+        footer_panel = QWidget()
+        footer_panel.setObjectName("dashboardBody")
+        footer_layout = QVBoxLayout(footer_panel)
+        footer_layout.setContentsMargins(16, 0, 16, 12)
+        footer_layout.setSpacing(7)
+        footer_layout.addWidget(divider())
         footer = QHBoxLayout()
-        footer.addWidget(label("Protection unverified" if live else "Offline simulation", "muted"))
-        footer.addStretch()
+        self.footer_warning = label("Experimental · Protection unverified" if live else
+                                    "Offline simulation · No VPN protection", "muted", True)
+        self.footer_warning.setToolTip("Leak testing remains incomplete; do not rely on this for privacy."
+                                       if live else "Simulation does not send VPN traffic.")
+        footer.addWidget(self.footer_warning, 1)
         footer.addWidget(label("WireGuard" if live else "WireGuard (mock)", "muted"))
-        layout.addLayout(footer)
+        footer_layout.addLayout(footer)
+        outer.addWidget(footer_panel)
         self.set_reading(Reading())
 
     def _toggle_details(self, checked):
