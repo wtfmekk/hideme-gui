@@ -138,3 +138,7 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - User accepted the compact visual direction after simulation previews. Move live warning into a pinned footer; keep simulation explicit. Simplify main controls, retain full monitor details and explicit recovery access, and preserve uninterrupted healthy session display during read-only connected status confirmation.
 - Continue using existing real passive counters, requested-location identity, authorization and cooperative cancellation. No new networking operations, firewall policy or privilege changes. VM guarded-switch tests remain deferred.
 - Unit suite and installed live GUI regression checks pending target execution.
+
+## 0.0.8.dev2 target results
+- User reported 12/12 live GUI checks passed: compact layout without unnecessary scrolling, ordinary VPN connection, green indicator after routed observation, requested location highlighting, responsive download/upload rates, increasing duration and usage counters, preserved statistics during authorized status check and authorization denial, cleared stats on disconnect, fresh session on reconnect, and cooperative cancellation.
+- These are user-reported target observations, not independent packet-level verification. Dev2 unit-test output has not been supplied; 336 expected tests are not recorded as passed. The VM-only switch guard remains unvalidated and disabled by default. Dev3 diagnostics and polish are next; system tray/settings and experimental alpha remain later milestones.
