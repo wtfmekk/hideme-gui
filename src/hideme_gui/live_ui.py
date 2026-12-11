@@ -6,7 +6,8 @@ import time
 from .live_client import COMMAND, decode_result
 from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS, PROGRESS_MESSAGES, ProgressReader, CANCEL_BYTE, CANCEL_RESULTS, CancelControl, SWITCH_UNCHANGED_RESULTS, SWITCH_WARNING, connection_action
 from .monitor import MESSAGES as MONITOR_MESSAGES, parse_reply
-from .session_stats import SessionStats, RequestedServer, Reading, format_reading
+from .session_stats import SessionStats, RequestedServer, Reading
+from .presentation import live_hero
 
 MONITOR = "/usr/bin/hideme-gui-monitor"
 CLEAN_RESULTS = frozenset(("stopped", "stopped_dns_verified", "failed_clean", "failed_dns_verified")) | CANCEL_RESULTS
@@ -45,7 +46,8 @@ class ObservationGate:
 
 def build_window():
     from PySide6.QtCore import QProcess, QTimer
-    from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QComboBox, QPushButton, QMessageBox
+    from PySide6.QtWidgets import QWidget, QPushButton, QMessageBox
+    from .dashboard import Dashboard
 
     class Window(QWidget):
         def closeEvent(self, event):
@@ -69,36 +71,21 @@ def build_window():
 
     window = Window()
     window.setWindowTitle("hide.me GUI — Experimental live")
-    window.resize(520, 430)
-    layout = QVBoxLayout(window)
-    label = QLabel("EXPERIMENTAL • Leak tests pending. Do not rely on this for privacy.")
-    label.setWordWrap(True)
-    layout.addWidget(label)
-    status = QLabel(MONITOR_MESSAGES["unknown"])
-    status.setWordWrap(True)
-    layout.addWidget(status)
-    action = QLabel("No authorized operation yet.")
-    action.setWordWrap(True)
-    layout.addWidget(action)
-    server_status = QLabel("Requested location: — (exit unverified)")
-    server_status.setWordWrap(True)
-    layout.addWidget(server_status)
-    stats = QLabel(format_reading(Reading()))
-    stats.setWordWrap(True)
-    layout.addWidget(stats)
-    servers = QComboBox()
-    for name, host in SERVERS:
-        servers.addItem(name, host)
-    servers.setCurrentIndex(len(SERVERS) - 1)
-    layout.addWidget(servers)
-    connect = QPushButton("Connect (live)")
+    view = Dashboard(window, SERVERS, live=True, default_index=len(SERVERS) - 1)
+    status, action, servers = view.status, view.action, view.servers
+    status.setText(MONITOR_MESSAGES["unknown"])
+    action.setText("No authorized operation yet.")
+    view.set_requested(None)
+    connect = QPushButton("Connect")
     cancel = QPushButton("Cancel connection")
     cancel.setVisible(False)
     disconnect = QPushButton("Disconnect / recovery")
     inspect = QPushButton("Check status (authorized)")
-    for button in (connect, cancel, disconnect, inspect):
-        layout.addWidget(button)
-    layout.addStretch()
+    view.add_action(connect, primary=True)
+    view.add_action(disconnect)
+    cancel.setMinimumHeight(39)
+    view.layout.insertWidget(view.layout.indexOf(action), cancel)
+    view.details_layout.addWidget(inspect)
 
     process = QProcess(window)
     process.setProgram(COMMAND[0])
@@ -136,8 +123,18 @@ def build_window():
         return connection_action(observed[0], busy[0], recovery[0], current, servers.currentData())
 
     def buttons():
-        connect.setText("Switch server" if observed[0] == "routes" or operation[0] == "switch" else "Connect (live)")
-        connect.setEnabled(selected_action() is not None)
+        kind = selected_action()
+        routed = observed[0] == "routes" and not recovery[0]
+        view.set_hero(*live_hero(observed[0], recovery[0], observation.paused, operation[0]))
+        connect.setText("Switch (experimental)" if routed or operation[0] == "switch" else "Connect")
+        connect.setEnabled(kind is not None)
+        # Disconnect stays reachable in every state, including idle/unknown:
+        # stale journals or guard residue may need explicit recovery.
+        connect.setVisible(observed[0] == "idle" and not recovery[0] or
+                           routed and (kind == "switch" or operation[0] == "switch"))
+        disconnect.setText("Disconnect" if routed else "Disconnect / recovery")
+        view.primary(connect, not routed)
+        view.primary(disconnect, routed or recovery[0] or observed[0] != "idle")
         servers.setEnabled(not busy[0] and not recovery[0] and observed[0] in ("idle", "routes"))
         disconnect.setEnabled(not busy[0])
         inspect.setEnabled(not busy[0])
@@ -160,9 +157,9 @@ def build_window():
             expected_routes[0] = True
         # Do not display normal statistics or a server claim while recovery is latched.
         display = obj if not recovery[0] else {"state": "unknown"}
-        stats.setText(format_reading(session.observe(display, time.monotonic())))
+        view.set_reading(session.observe(display, time.monotonic()))
         name = requested.observe(display)
-        server_status.setText(f"Requested location: {name or '—'} (exit unverified)")
+        view.set_requested(name)
         buttons()
 
     def unknown():
@@ -241,8 +238,8 @@ def build_window():
         observed[0] = "unknown"
         status.setText("Refreshing local observations…")
         session.reset()
-        stats.setText(format_reading(Reading()))
-        server_status.setText("Requested location: — (exit unverified)")
+        view.set_reading(Reading())
+        view.set_requested(None)
         buttons()
         poll()
 
@@ -284,8 +281,8 @@ def build_window():
                         else "Local monitoring paused during authorized operation.") +
                        ("\nRecovery required before another connection." if recovery[0] else ""))
         session.reset()
-        stats.setText(format_reading(Reading()))
-        server_status.setText("Requested location: — (exit unverified)")
+        view.set_reading(Reading())
+        view.set_requested(None)
 
     def progress_ready():
         raw = bytes(process.readAllStandardError())

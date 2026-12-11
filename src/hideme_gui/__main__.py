@@ -15,7 +15,7 @@ def main():
     install_crash_hook()
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import (
-        QApplication, QWidget, QVBoxLayout, QLabel, QComboBox, QPushButton,
+        QApplication, QWidget, QLabel, QComboBox, QPushButton,
     )
 
     # Strip our option before handing arguments to Qt.
@@ -38,37 +38,36 @@ def main():
         logger.info("Offline simulation ready; no real VPN protection")
     window = QWidget()
     window.setWindowTitle("hide.me GUI — Development")
-    window.resize(440, 340)
-    layout = QVBoxLayout(window)
-    layout.addWidget(QLabel("hide.me — unofficial client"))
-    layout.addWidget(QLabel("Mock mode • No real VPN protection"))
-    status = QLabel()
-    detail = QLabel()
-    detail.setWordWrap(True)
-    layout.addWidget(status)
-    layout.addWidget(detail)
-    layout.addWidget(QLabel("Server"))
-    servers = QComboBox()
-    for name, host in FREE_SERVERS:
-        servers.addItem(name, host)
-    layout.addWidget(servers)
-    layout.addWidget(QLabel("Simulation scenario"))
+    from .dashboard import Dashboard
+    view = Dashboard(window, FREE_SERVERS, live=False)
+    status, detail, servers = view.status, view.action, view.servers
+    view.details_layout.addWidget(QLabel("Simulation scenario"))
     scenarios = QComboBox()
+    scenarios.setAccessibleName("Simulation scenario")
     for scenario in Scenario:
         scenarios.addItem(scenario.value, scenario.name)
-    layout.addWidget(scenarios)
+    view.details_layout.addWidget(scenarios)
+    view.details_layout.addWidget(QLabel("Statistics unavailable: simulation sends no traffic."))
     button = QPushButton()
-    layout.addWidget(button)
-    layout.addStretch()
+    view.add_action(button, primary=True)
 
     def refresh():
         stage = workflow.stage
-        status.setText("Simulated: " + stage.value)
-        detail.setText(workflow.detail + "\nSimulated routing state: " + workflow.route_state)
+        tone = ("connected" if stage == Stage.CONNECTED else
+                "warning" if stage in (Stage.ERROR, Stage.RECOVERY) else
+                "pending" if stage in PENDING else "idle")
+        view.set_hero(stage.value, tone)
+        status.setText("Simulated routing state: " + workflow.route_state)
+        detail.setText(workflow.detail)
+        name = next((name for name, host in FREE_SERVERS if host == workflow.server), None)
+        active = name if stage == Stage.CONNECTED else None
+        view.servers.set_active(active)
+        view.server_status.setText("Simulated location: " + (active or "—"))
         editable = stage in (Stage.IDLE, Stage.ERROR)
         servers.setEnabled(editable)
         scenarios.setEnabled(editable)
-        button.setEnabled(stage not in (Stage.CLEANUP, Stage.VERIFY))
+        button.setEnabled(stage not in (Stage.CLEANUP, Stage.VERIFY) and
+                          (not editable or servers.currentData() is not None))
         button.setText({
             Stage.CONNECTED: "Simulate disconnect",
             Stage.RECOVERY: "Retry simulated cleanup",
@@ -89,11 +88,14 @@ def main():
         if workflow.stage in (Stage.IDLE, Stage.ERROR):
             # A new fake service for each independent test scenario. The
             # workflow object persists so its generation stays monotonic.
+            host = servers.currentData()
+            if host is None:
+                return
             selected = Scenario[scenarios.currentData()]
             workflow.service = SimulatedService(selected)
             if logger:
                 logger.info("Scenario: %s", selected.name)
-            generation = workflow.start(servers.currentData())
+            generation = workflow.start(host)
         else:
             generation = workflow.stop()
         refresh()
@@ -101,6 +103,7 @@ def main():
             schedule(generation)
 
     button.clicked.connect(toggle)
+    servers.currentIndexChanged.connect(lambda _index: refresh())
     refresh()
     window.show()
     return app.exec()

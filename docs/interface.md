@@ -1,0 +1,14 @@
+# Interface — 0.0.8.dev1
+
+The default launch is an offline simulation. Use `PYTHONPATH=src python -m hideme_gui` from the checkout to preview the interface without installing privileged code or connecting to a VPN. The installed `hideme-gui` command has the same default.
+
+The first visual pass uses a fixed dark theme, a power indicator, two speed cards, duration and usage, searchable country rows, a Details drawer and protocol footer. The country flag icons and power mark are painted locally. No images, telemetry or fonts are downloaded. Simulation scenarios are in Details; statistics remain unavailable because no real packets are sent.
+
+The opt-in installed `hideme-gui --live` uses the existing controller and passive monitor. Only known routed observations with no recovery latch display VPN connected. Neither a green icon nor the footer establishes actual protection. Requested server and selected server are distinct; the requested name is cleared when identity or route continuity is lost. Search only filters the fixed allowlist. A hidden selection cannot start a connection. Recovery and authorized status remain accessible. Default guarded switching still refuses at the privileged helper; no unsafe fallback. The visible experimental switch action uses the existing warning and authorization. Pending authorization preserves existing observations, while mutating stages pause/reset them as before.
+
+## Target validation
+
+- Run all unit tests, including the offscreen Qt presentation checks if PySide6 is installed.
+- Preview simulation: inspect spacing, scaling, keyboard focus, every location, search including no matches, Details, success, timeout/cancellation and recovery scenarios.
+- After reviewing the source, build the package while disconnected. Normal live connect/disconnect, authorization denial, stats, requested server, cancellation and recovery must remain unchanged. Do not activate the lab firewall on the main host.
+- The fixed dark palette is intentional for the initial design; KDE theme integration and visual refinement remain follow-up work. Full packet-level security validation and VM setup are deferred, not waived.

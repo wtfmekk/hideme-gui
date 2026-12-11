@@ -119,3 +119,13 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - Default switching disabled; explicit root-owned VM gate, exact marked transport checks and optional nftables/wireguard-tools prerequisites.
 - Independent tagged dual-stack nftables output/postrouting guard installed and structurally verified before teardown; retained after success, cancellation, failure and until explicit verified disconnect. No rule flush; modified/foreign tables are not removed.
 - Normal connections remain unchanged unless the operator explicitly configures the marked backend in a VM. Full packet-level validation, mark/bypass limitations, timeout, crash and cleanup tests remain outstanding. See guarded-switch-lab.md; no main-host activation or alpha protection claim.
+
+## 0.0.7.dev1-5 target results
+- User ran the full unit suite: 306 tests passed in 0.117 seconds, no errors or failures.
+- VM/live packet validation deferred by the user. Default switching restriction remains in effect; no alpha protection claim.
+
+## 0.0.8.dev1 (first visual redesign)
+- User-selected dark mockup: community-client header, circular status mark, primary actions, speed cards, compact observed duration/usage, searchable flag rows, details drawer and WireGuard footer.
+- Shared Qt presentation for default offline simulation and opt-in live UI. Real session values remain sourced from the existing passive monitor; no fake speeds in simulation. Requested location is not exit verification.
+- Preserve existing root helper, PolicyKit, recovery journal, monitor protocol, cancellation and switch gate. No new privileged operations. Protection wording remains explicitly unverified.
+- Initial fixed dark theme; adaptive system theme, further polish, tray and settings remain future work. Validate layout, keyboard navigation, filtering and state transitions on target.

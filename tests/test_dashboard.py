@@ -1,0 +1,82 @@
+"""Offline Qt widget checks. No helper calls, network or real VPN operations."""
+import unittest
+from unittest.mock import patch
+
+try:
+    from PySide6.QtWidgets import QApplication, QWidget, QPushButton
+except ImportError:
+    QApplication = None
+
+from hideme_gui.live_protocol import SERVERS
+from hideme_gui.session_stats import Reading
+
+
+@unittest.skipUnless(QApplication is not None, "PySide6 not installed")
+class DashboardTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with patch.dict("os.environ", {"QT_QPA_PLATFORM": "offscreen"}):
+            cls.app = QApplication.instance() or QApplication(["dashboard-test"])
+
+    def setUp(self):
+        from hideme_gui.dashboard import Dashboard
+        self.window = QWidget()
+        self.view = Dashboard(self.window, SERVERS, live=True, default_index=6)
+
+    def tearDown(self):
+        self.window.close()
+        self.window.deleteLater()
+        self.app.processEvents()
+
+    def test_fixed_locations_and_default(self):
+        picker = self.view.servers
+        self.assertEqual(picker.list.count(), 7)
+        self.assertEqual(picker.currentData(), "free-us")
+        self.assertEqual(picker.currentText(), "United States")
+
+    def test_filter_does_not_choose_new_target(self):
+        picker = self.view.servers
+        picker.search.setText("Germany")
+        self.assertIsNone(picker.currentData())
+        self.assertEqual(sum(not item.isHidden() for item in picker.items), 1)
+        picker.list.setCurrentRow(2)
+        self.assertEqual(picker.currentData(), "free-de")
+        picker.search.clear()
+        self.assertEqual(picker.currentData(), "free-de")
+
+    def test_no_matches_blocks_connection_target(self):
+        picker = self.view.servers
+        picker.search.setText("not a country")
+        self.assertIsNone(picker.currentData())
+        self.assertTrue(all(item.isHidden() for item in picker.items))
+
+    def test_requested_is_distinct_from_selection(self):
+        self.view.set_requested("Germany")
+        self.assertEqual(self.view.servers.currentData(), "free-us")
+        self.assertIn("Requested", self.view.servers.items[2].text())
+        self.assertIn("exit unverified", self.view.server_status.text())
+        self.view.set_requested(None)
+        self.assertEqual(self.view.servers.items[2].text(), "Germany")
+
+    def test_stats_and_reset(self):
+        self.view.set_reading(Reading(61, 2048, 1024, 2000000, 1000))
+        self.assertEqual(self.view.values["duration"].text(), "00:01:01")
+        self.assertEqual(self.view.values["down"].text(), "2.00 Mbit/s")
+        self.assertEqual(self.view.values["received"].text(), "2.00 KiB")
+        self.view.set_reading(Reading())
+        self.assertTrue(all(value.text() == "—" for value in self.view.values.values()))
+
+    def test_details_toggle_and_primary_action(self):
+        self.assertTrue(self.view.details.isHidden())
+        self.view.details_toggle.click()
+        self.assertFalse(self.view.details.isHidden())
+        self.view.details_toggle.click()
+        self.assertTrue(self.view.details.isHidden())
+        button = QPushButton("Connect")
+        self.view.add_action(button, primary=True)
+        self.assertTrue(button.property("primary"))
+
+    def test_hero_tone(self):
+        self.view.set_hero("Recovery required", "warning")
+        self.assertEqual(self.view.title.text(), "Recovery required")
+        self.assertEqual(self.view.power.tone, "warning")
