@@ -129,3 +129,7 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - Shared Qt presentation for default offline simulation and opt-in live UI. Real session values remain sourced from the existing passive monitor; no fake speeds in simulation. Requested location is not exit verification.
 - Preserve existing root helper, PolicyKit, recovery journal, monitor protocol, cancellation and switch gate. No new privileged operations. Protection wording remains explicitly unverified.
 - Initial fixed dark theme; adaptive system theme, further polish, tray and settings remain future work. Validate layout, keyboard navigation, filtering and state transitions on target.
+
+## 0.0.8.dev1-2 (visual refinement)
+- User supplied actual simulation screenshots in disconnected, pending and connected states; green and blue status indicators displayed correctly. Refine compact dimensions, row spacing and status/selection distinction; retain coloured flags while locked, add local shield/search icons and consolidate location metadata.
+- No privileged changes; VM firewall validation remains deferred. New offscreen widget checks pending target execution.

@@ -12,3 +12,6 @@ The opt-in installed `hideme-gui --live` uses the existing controller and passiv
 - Preview simulation: inspect spacing, scaling, keyboard focus, every location, search including no matches, Details, success, timeout/cancellation and recovery scenarios.
 - After reviewing the source, build the package while disconnected. Normal live connect/disconnect, authorization denial, stats, requested server, cancellation and recovery must remain unchanged. Do not activate the lab firewall on the main host.
 - The fixed dark palette is intentional for the initial design; KDE theme integration and visual refinement remain follow-up work. Full packet-level security validation and VM setup are deferred, not waived.
+
+## Dev1-2 visual refinement
+Compact 520 × 780 default window with width capped at 580 logical pixels. Custom location delegate keeps flags in colour even when controls are disabled; disabled controls remain locked. Blue-grey selection is distinct from green requested/connected location, with a right-hand check indicator. Search/shield icons are locally painted; selection and requested location share one line. Screenshot-driven refinement only; no changes to controller, authorization or recovery behavior. Qt rendering and regression tests remain target checks.

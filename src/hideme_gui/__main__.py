@@ -61,8 +61,7 @@ def main():
         detail.setText(workflow.detail)
         name = next((name for name, host in FREE_SERVERS if host == workflow.server), None)
         active = name if stage == Stage.CONNECTED else None
-        view.servers.set_active(active)
-        view.server_status.setText("Simulated location: " + (active or "—"))
+        view.set_requested(active)
         editable = stage in (Stage.IDLE, Stage.ERROR)
         servers.setEnabled(editable)
         scenarios.setEnabled(editable)

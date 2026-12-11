@@ -53,9 +53,12 @@ class DashboardTests(unittest.TestCase):
     def test_requested_is_distinct_from_selection(self):
         self.view.set_requested("Germany")
         self.assertEqual(self.view.servers.currentData(), "free-us")
-        self.assertIn("Requested", self.view.servers.items[2].text())
+        from hideme_gui.dashboard import ACTIVE_ROLE
+        self.assertTrue(self.view.servers.items[2].data(ACTIVE_ROLE))
+        self.assertFalse(self.view.servers.items[6].data(ACTIVE_ROLE))
         self.assertIn("exit unverified", self.view.server_status.text())
         self.view.set_requested(None)
+        self.assertFalse(self.view.servers.items[2].data(ACTIVE_ROLE))
         self.assertEqual(self.view.servers.items[2].text(), "Germany")
 
     def test_stats_and_reset(self):
@@ -80,3 +83,27 @@ class DashboardTests(unittest.TestCase):
         self.view.set_hero("Recovery required", "warning")
         self.assertEqual(self.view.title.text(), "Recovery required")
         self.assertEqual(self.view.power.tone, "warning")
+
+    def test_window_width_bounded(self):
+        self.assertEqual(self.window.maximumWidth(), 580)
+        self.assertEqual(self.window.width(), 520)
+
+    def test_locked_picker_keeps_requested_identity(self):
+        from hideme_gui.dashboard import ACTIVE_ROLE
+        picker = self.view.servers
+        self.view.set_requested("United States")
+        picker.setEnabled(False)
+        self.assertFalse(picker.list.isEnabled())
+        self.assertEqual(picker.currentData(), "free-us")
+        self.assertTrue(picker.items[6].data(ACTIVE_ROLE))
+        self.assertFalse(picker.items[0].data(ACTIVE_ROLE))
+        self.assertIn("exit unverified", self.view.server_status.text())
+
+    def test_simulation_location_label_never_claims_real_exit(self):
+        from hideme_gui.dashboard import Dashboard
+        window = QWidget()
+        view = Dashboard(window, SERVERS, live=False)
+        view.set_requested("Finland")
+        self.assertEqual(view.server_status.text(), "Simulated: Finland")
+        window.close()
+        window.deleteLater()

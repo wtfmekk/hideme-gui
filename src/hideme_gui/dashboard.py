@@ -3,10 +3,10 @@
 No backend access, timers, privilege handling, network requests or persisted stats.
 """
 from PySide6.QtCore import Qt, QSize, QRectF, QPointF, Signal, QSignalBlocker
-from PySide6.QtGui import QBrush, QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QWidget, QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QScrollArea,
-    QListWidget, QListWidgetItem, QLineEdit, QAbstractItemView,
+    QListWidget, QListWidgetItem, QLineEdit, QAbstractItemView, QStyledItemDelegate, QStyle,
 )
 
 from .session_stats import Reading, format_rate, format_bytes, format_duration
@@ -39,10 +39,7 @@ QPushButton#detailsToggle { padding: 4px 9px; min-height: 20px; font-size: 11px;
 QLineEdit, QComboBox { background: #1b222c; border: 1px solid #303b49; border-radius: 6px; padding: 6px 9px; selection-background-color: #375b72; }
 QComboBox QAbstractItemView { background: #1b222c; selection-background-color: #375b72; color: #e6edf5; }
 QListWidget { background: transparent; border: 1px solid transparent; outline: none; }
-QListWidget::item { background: #1c2430; border: 1px solid #252e3a; border-radius: 6px; padding: 6px 10px; margin-bottom: 4px; }
-QListWidget::item:hover { background: #293645; }
-QListWidget::item:selected { background: #203d38; border-color: #3e7a69; color: #e6edf5; }
-QListWidget::item:disabled { color: #97a1ae; }
+QListWidget::item { background: transparent; }
 QScrollArea { border: none; background: transparent; }
 QScrollBar:vertical { background: #171d25; width: 9px; margin: 0; }
 QScrollBar::handle:vertical { background: #465566; border-radius: 4px; min-height: 24px; }
@@ -113,10 +110,83 @@ def flag_icon(host):
     return QIcon(pix)
 
 
+ACTIVE_ROLE = int(Qt.ItemDataRole.UserRole) + 1
+
+
+def small_icon(kind):
+    pix = QPixmap(24, 24)
+    pix.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QPen(QColor("#74b7f4" if kind == "shield" else "#a9b5c4"), 1.7,
+                       Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                       Qt.PenJoinStyle.RoundJoin))
+    if kind == "shield":
+        path = QPainterPath(QPointF(12, 2.5))
+        path.lineTo(20, 6)
+        path.lineTo(20, 12)
+        path.cubicTo(20, 16, 16, 20, 12, 22)
+        path.cubicTo(8, 20, 4, 16, 4, 12)
+        path.lineTo(4, 6)
+        path.closeSubpath()
+        painter.drawPath(path)
+    else:
+        painter.drawEllipse(QRectF(4, 4, 12, 12))
+        painter.drawLine(QPointF(14, 14), QPointF(21, 21))
+    painter.end()
+    return QIcon(pix)
+
+
+class LocationDelegate(QStyledItemDelegate):
+    """Paint status independently of Qt's disabled palette.
+
+    The view remains disabled during operations; only its appearance is
+    customised. No events or selection logic are overridden here.
+    """
+    def paint(self, painter, option, index):
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        active = bool(index.data(ACTIVE_ROLE))
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        focused = bool(option.state & QStyle.StateFlag.State_HasFocus)
+        enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
+        fill = "#203d38" if active else "#293c50" if selected else "#293645" if hovered and enabled else "#1c2430"
+        border = "#54d6ad" if active and focused else "#3e7a69" if active else "#74b7f4" if focused else "#4b6885" if selected else "#252e3a"
+        rect = QRectF(option.rect).adjusted(1, 1, -1, -1)
+        painter.setBrush(QColor(fill))
+        painter.setPen(QPen(QColor(border), 1))
+        painter.drawRoundedRect(rect, 6, 6)
+        icon = index.data(Qt.ItemDataRole.DecorationRole)
+        if isinstance(icon, QIcon):
+            # Explicit Normal mode retains flag colours even when locked.
+            flag = icon.pixmap(QSize(23, 16), QIcon.Mode.Normal)
+            painter.drawPixmap(round(rect.left() + 10), round(rect.center().y() - 8), flag)
+        painter.setFont(option.font)
+        painter.setPen(QColor("#dce8e4" if active else "#e6edf5" if enabled else "#b2bdc9"))
+        text = index.data(Qt.ItemDataRole.DisplayRole) or ""
+        text_rect = rect.adjusted(42, 0, -32, 0)
+        painter.drawText(text_rect, int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft),
+                         option.fontMetrics.elidedText(text, Qt.TextElideMode.ElideRight, max(0, int(text_rect.width()))))
+        x, y = rect.right() - 15, rect.center().y()
+        if active:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#54d6ad"))
+            painter.drawEllipse(QRectF(x-6, y-6, 12, 12))
+            painter.setPen(QPen(QColor("#17372e"), 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            painter.drawLine(QPointF(x-3, y), QPointF(x-1, y+2))
+            painter.drawLine(QPointF(x-1, y+2), QPointF(x+3, y-2))
+        elif enabled:
+            painter.setPen(QPen(QColor("#8d9aab"), 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            painter.drawLine(QPointF(x-2, y-4), QPointF(x+2, y))
+            painter.drawLine(QPointF(x+2, y), QPointF(x-2, y+4))
+        painter.restore()
+
+
 class PowerMark(QWidget):
     def __init__(self):
         super().__init__()
-        self.setFixedSize(90, 90)
+        self.setFixedSize(80, 80)
         self.tone = "idle"
 
     def set_tone(self, tone):
@@ -126,6 +196,7 @@ class PowerMark(QWidget):
     def paintEvent(self, _event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.scale(80 / 90, 80 / 90)
         color = QColor(COLORS.get(self.tone, COLORS["warning"]))
         halo = QColor(color)
         halo.setAlpha(23)
@@ -145,31 +216,35 @@ class ServerPicker(QWidget):
     """Fixed allowlisted rows with a QComboBox-like controller interface."""
     currentIndexChanged = Signal(int)
 
-    def __init__(self, servers, default_index=0):
+    def __init__(self, servers, default_index=0, *, live=True):
         super().__init__()
         self.entries = tuple(servers)
         self.active = None
+        self.live = live
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search locations")
         self.search.setAccessibleName("Search free locations")
+        self.search.addAction(small_icon("search"), QLineEdit.ActionPosition.LeadingPosition)
         layout.addWidget(self.search)
         self.list = QListWidget()
         self.list.setAccessibleName("Free VPN locations")
         self.list.setIconSize(QSize(23, 16))
-        self.list.setSpacing(1)
+        self.list.setSpacing(2)
+        self.list.setItemDelegate(LocationDelegate(self.list))
         self.list.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.list.setFixedHeight(7 * 38 + 5)
+        self.list.setFixedHeight(len(self.entries) * 34 + 6)
         self.list.setUniformItemSizes(True)
         layout.addWidget(self.list)
         self.items = []
         for name, host in self.entries:
             item = QListWidgetItem(flag_icon(host), name)
             item.setData(Qt.ItemDataRole.UserRole, host)
-            item.setSizeHint(QSize(0, 36))
+            item.setData(ACTIVE_ROLE, False)
+            item.setSizeHint(QSize(0, 30))
             self.list.addItem(item)
             self.items.append(item)
         self.selection = label("", "muted", True)
@@ -194,8 +269,18 @@ class ServerPicker(QWidget):
     def _describe(self):
         row = self.list.currentRow()
         hidden = 0 <= row < len(self.items) and self.items[row].isHidden()
-        self.selection.setText("Selected: " + (self.currentText() or "—")
-                               + (" (hidden by search)" if hidden else ""))
+        selected = self.currentText() or "—"
+        selected += " (hidden by search)" if hidden else ""
+        if self.active:
+            prefix = "Requested: " if self.live else "Simulated: "
+            detail = prefix + self.active + (" (exit unverified)" if self.live else "")
+            if self.currentText() != self.active or hidden:
+                detail += "  ·  Selected: " + selected
+        else:
+            detail = "Selected: " + selected
+            if self.live:
+                detail += "  ·  Requested: — (exit unverified)"
+        self.selection.setText(detail)
 
     def _filter(self, query):
         query = query.strip().casefold()
@@ -214,16 +299,22 @@ class ServerPicker(QWidget):
             return
         self.active = name
         for item, (country, _host) in zip(self.items, self.entries):
-            item.setText(country + ("    • Requested" if country == name else ""))
-            item.setForeground(QBrush(QColor("#54d6ad" if country == name else "#e6edf5")))
+            active = country == name
+            item.setData(ACTIVE_ROLE, active)
+            item.setText(country)
+            item.setData(Qt.ItemDataRole.AccessibleTextRole,
+                         country + (" — requested location" if self.live else " — simulated location") if active else country)
+        self._describe()
+        self.list.viewport().update()
 
 
 class Dashboard:
     def __init__(self, window, servers, *, live, default_index=0):
         window.setObjectName("vpnWindow")
         window.setStyleSheet(STYLE)
-        window.resize(550, 800)
-        window.setMinimumSize(350, 480)
+        window.resize(520, 780)
+        window.setMinimumSize(360, 480)
+        window.setMaximumWidth(580)
         outer = QVBoxLayout(window)
         outer.setContentsMargins(0, 0, 0, 0)
         scroll = QScrollArea()
@@ -234,10 +325,13 @@ class Dashboard:
         body.setObjectName("dashboardBody")
         scroll.setWidget(body)
         self.layout = layout = QVBoxLayout(body)
-        layout.setContentsMargins(18, 16, 18, 16)
-        layout.setSpacing(10)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(7)
         header = QHBoxLayout()
-        header.addWidget(label("◈  hide.me", "brand"))
+        shield = QLabel()
+        shield.setPixmap(small_icon("shield").pixmap(QSize(20, 20)))
+        header.addWidget(shield)
+        header.addWidget(label("hide.me", "brand"))
         header.addWidget(label("Community client", "community"))
         header.addStretch()
         self.details_toggle = QPushButton("Details ▾")
@@ -269,8 +363,8 @@ class Dashboard:
             card = QFrame()
             card.setObjectName("statCard")
             card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(12, 9, 12, 9)
-            card_layout.setSpacing(4)
+            card_layout.setContentsMargins(11, 7, 11, 7)
+            card_layout.setSpacing(2)
             card_layout.addWidget(label(title, "muted"))
             value = label("—", "statValue")
             self.values[key] = value
@@ -288,10 +382,9 @@ class Dashboard:
             mini.addLayout(column, 1)
         layout.addLayout(mini)
         layout.addWidget(label("Free locations", "sectionTitle"))
-        self.servers = ServerPicker(servers, default_index)
+        self.servers = ServerPicker(servers, default_index, live=live)
         layout.addWidget(self.servers)
-        self.server_status = label("Requested location: —", "muted", True)
-        layout.addWidget(self.server_status)
+        self.server_status = self.servers.selection
         self.details = QFrame()
         self.details.setObjectName("detailsPanel")
         self.details_layout = QVBoxLayout(self.details)
@@ -328,10 +421,10 @@ class Dashboard:
 
     def set_requested(self, name):
         self.servers.set_active(name)
-        self.server_status.setText("Requested location: " + (name or "—") + " (exit unverified)")
+
 
     def add_action(self, button, *, primary=False):
-        button.setMinimumHeight(39)
+        button.setMinimumHeight(36)
         self.actions.addWidget(button, 1)
         self.primary(button, primary)
 
