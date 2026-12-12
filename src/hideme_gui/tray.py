@@ -6,6 +6,15 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from .presentation import tray_status
 
 
+NOTICES = {
+    "connected": "VPN connected. Route samples use the VPN. Protection unverified.",
+    "disconnected": "VPN disconnected.",
+    "recovery": "Recovery required. Open hide.me GUI and use Disconnect / recovery.",
+    "failed": "VPN operation failed. Open hide.me GUI for details.",
+    "denied": "Administrator authorization denied.",
+}
+
+
 def power_icon(color):
     icon = QIcon()
     for size in (16, 22, 32, 64):
@@ -33,10 +42,20 @@ class WindowTray(QSystemTrayIcon):
         self.live = live
         self.colors = dict(colors, simulation="#be9cff")
         self.last_status = None
+        self.busy = False
         self.menu = QMenu(window)
         self.summary = self.menu.addAction("")
         self.summary.setEnabled(False)
         self.menu.addSeparator()
+        if live:
+            self.requested = self.menu.addAction("Requested server: Unknown (exit unverified)")
+            self.requested.setEnabled(False)
+            self.connect_action = self.menu.addAction("Connect")
+            self.disconnect_action = self.menu.addAction("Disconnect")
+            self.connect_action.setEnabled(False)
+            self.disconnect_action.setEnabled(False)
+            self.menu.addSeparator()
+            self.messageClicked.connect(self.restore)
         self.menu.addAction("Show window").triggered.connect(self.restore)
         self.menu.addAction("Hide window").triggered.connect(self.hide_window)
         self.menu.addSeparator()
@@ -55,6 +74,25 @@ class WindowTray(QSystemTrayIcon):
         self.update_status("Status unknown", "warning")
         if self.isSystemTrayAvailable():
             self.show()
+
+    def can_start(self):
+        return self.quit_action.isEnabled() and QApplication.activeModalWidget() is None
+
+    def set_connection(self, selected, requested, can_connect, can_disconnect, busy):
+        self.busy = busy
+        self.requested.setText("Requested server: " + (requested or "Unknown") + " (exit unverified)")
+        self.connect_action.setText("Connect to " + selected if selected else "Connect")
+        self.connect_action.setEnabled(can_connect and not busy)
+        self.disconnect_action.setEnabled(can_disconnect and not busy)
+        if not self.quit_timer.isActive():
+            self.quit_action.setEnabled(not busy)
+
+    def notify(self, event):
+        if not self.live or event not in NOTICES or not self.isVisible() or not self.supportsMessages():
+            return
+        icon = (self.MessageIcon.Information if event in ("connected", "disconnected")
+                else self.MessageIcon.Warning)
+        self.showMessage("hide.me GUI", NOTICES[event], icon, 5000)
 
     def update_status(self, title, tone):
         status = tray_status(self.live, title, tone)
@@ -110,7 +148,8 @@ class WindowTray(QSystemTrayIcon):
         self.restore()
         # The controller owns busy checks, confirmation and watcher shutdown.
         if not self.request_close():
-            self.quit_action.setEnabled(True)
+            if not self.busy:
+                self.quit_action.setEnabled(True)
             return
         self.finish_quit()
 

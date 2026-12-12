@@ -1,8 +1,8 @@
 # Local development package; builds the committed HEAD of this checkout.
 # Review the PKGBUILD and source before installing; do not run makepkg as root.
 pkgname=hideme-gui-dev
-pkgver=0.0.9.dev1
-pkgrel=3
+pkgver=0.0.9.dev2
+pkgrel=1
 pkgdesc='Unofficial hide.me mock GUI and experimental live controller'
 arch=('any')
 url='https://github.com/wtfmekk/hideme-gui'
@@ -17,7 +17,7 @@ prepare() {
     mkdir -p "$srcdir/hideme-gui"
     # Snapshot only committed files, not credentials or other local files.
     git -C "$startdir" archive --format=tar HEAD | bsdtar -xf - -C "$srcdir/hideme-gui"
-    grep -Fx 'version = "0.0.9.dev1"' "$srcdir/hideme-gui/pyproject.toml" >/dev/null
+    grep -Fx 'version = "0.0.9.dev2"' "$srcdir/hideme-gui/pyproject.toml" >/dev/null
 }
 
 check() {

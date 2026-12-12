@@ -172,3 +172,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - User reported 7/7 tray Quit checks passed on CachyOS. Idle Quit exited normally. Connected Quit prompted for disconnect. Selecting No preserved the connection and denying authorization preserved both the session and GUI.
 - After approval, the VPN disconnected before the application exited. Reopening showed Disconnected. This resolves the reported tray Quit issue.
 - Full unit-suite output remains unconfirmed (359 expected). Independent leak and VM/firewall validation remain outstanding.
+
+## 0.0.9.dev2 live tray actions and notifications
+- Added live-only Connect and Disconnect through the existing controller, a separate requested location, busy locks and fixed-text desktop alerts. No privileged changes, tray switching or persistent settings.
+- Added 12 tests covering event ordering, recovery, selection, control locks, simulation and notification delivery. Focused run passed 71 with 33 Qt skips. An adapted PySide2 offscreen copy passed all 104 with fake processes and mocked notification delivery.
+- Full suite (371 expected based on the prior estimate), PySide6, Arch packaging, native desktop messages, hidden PolicyKit prompts and live Quit regression await target testing. VM/firewall checks remain deferred.

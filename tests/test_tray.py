@@ -44,6 +44,14 @@ class TrayTests(unittest.TestCase):
         self.assertTrue(self.window.isHidden())
         self.assertTrue(self.tray.watch.isActive())
 
+    def test_simulation_has_no_live_controls_or_messages(self):
+        tray = WindowTray(self.window, False, {"simulation": "#be9cff"})
+        self.assertFalse(hasattr(tray, "connect_action"))
+        self.assertFalse(hasattr(tray, "disconnect_action"))
+        with patch.object(WindowTray, "showMessage") as show:
+            tray.notify("connected")
+            show.assert_not_called()
+
     def test_no_host_never_hides(self):
         self.assertFalse(self.tray.isVisible())
         self.tray.hide_window()
@@ -157,8 +165,8 @@ class LiveQuitTests(unittest.TestCase):
         self.window.show()
         self.app.processEvents()
         self.tray = self.window.findChild(WindowTray)
-        self.helper, monitor = self.window.findChildren(OfflineProcess)
-        monitor.complete()
+        self.helper, self.monitor = self.window.findChildren(OfflineProcess)
+        self.monitor.complete()
         self.assertIn("VPN connected", self.tray.toolTip())
 
     def tearDown(self):
@@ -215,3 +223,94 @@ class LiveQuitTests(unittest.TestCase):
         self.result("stopped_dns_verified")
         self.assertTrue(self.window.isVisible())
         self.qt.quit.assert_not_called()
+
+    def idle(self):
+        self.tray.disconnect_action.trigger()
+        self.result("stopped_dns_verified")
+        self.monitor.reply = b'{"version":2,"state":"idle","identity":null,"rx":null,"tx":null}'
+        self.monitor.complete()
+
+    def test_hidden_tray_disconnect_locks_controls_and_stays_open(self):
+        self.window.hide()
+        self.assertFalse(self.tray.connect_action.isEnabled())
+        self.tray.disconnect_action.trigger()
+        self.assertEqual(self.helper.arguments()[-1], "disconnect")
+        self.assertFalse(self.tray.disconnect_action.isEnabled())
+        self.assertFalse(self.tray.quit_action.isEnabled())
+        self.tray.connect_action.trigger()
+        self.assertEqual(self.helper.calls, 1)
+        self.result("stopped")
+        self.assertTrue(self.window.isHidden())
+        self.assertTrue(self.tray.quit_action.isEnabled())
+        self.qt.quit.assert_not_called()
+
+    def test_selection_and_requested_server_are_distinct(self):
+        from hideme_gui.dashboard import ServerPicker
+        self.idle()
+        picker = self.window.findChild(ServerPicker)
+        picker.list.setCurrentRow(2)
+        self.assertIn("Germany", self.tray.connect_action.text())
+        self.tray.connect_action.trigger()
+        self.assertEqual(self.helper.arguments()[-2:], ["connect", "free-de"])
+        self.assertFalse(self.tray.connect_action.isEnabled())
+        self.result("connected")
+        self.assertNotIn("Germany", self.tray.requested.text())
+        self.monitor.reply = b'{"version":2,"state":"routes","identity":[2,3],"rx":1,"tx":2}'
+        self.monitor.complete()
+        picker.list.setCurrentRow(1)
+        self.assertIn("Germany", self.tray.requested.text())
+        self.assertIn("exit unverified", self.tray.requested.text())
+        self.assertFalse(self.tray.connect_action.isEnabled())
+        self.assertTrue(self.tray.disconnect_action.isEnabled())
+
+    def test_filtered_selection_cannot_connect(self):
+        from hideme_gui.dashboard import ServerPicker
+        self.idle()
+        self.window.findChild(ServerPicker).search.setText("no match")
+        self.assertFalse(self.tray.connect_action.isEnabled())
+        self.tray.connect_action.trigger()
+        self.assertEqual(self.helper.calls, 1)
+
+    def test_modal_blocks_tray_action(self):
+        self.qt.activeModalWidget.return_value = self.window
+        self.tray.disconnect_action.trigger()
+        self.assertEqual(self.helper.calls, 0)
+
+    def test_recovery_notification_once_and_actions_locked(self):
+        with patch.object(WindowTray, "isVisible", return_value=True), \
+                patch.object(WindowTray, "supportsMessages", return_value=True), \
+                patch.object(WindowTray, "showMessage") as show:
+            self.monitor.reply = b'{"version":2,"state":"idle","identity":null,"rx":null,"tx":null}'
+            self.monitor.complete()
+            self.monitor.complete()
+            show.assert_called_once()
+            self.assertIn("Recovery required", show.call_args.args[1])
+            self.assertFalse(self.tray.connect_action.isEnabled())
+            self.assertFalse(self.tray.disconnect_action.isEnabled())
+
+    def test_live_notification_sequence_and_privacy(self):
+        with patch.object(WindowTray, "isVisible", return_value=True), \
+                patch.object(WindowTray, "supportsMessages", return_value=True), \
+                patch.object(WindowTray, "showMessage") as show:
+            self.idle()
+            show.assert_called_once()
+            self.assertIn("disconnected", show.call_args.args[1])
+            self.tray.connect_action.trigger()
+            self.result("connected")
+            self.assertEqual(show.call_count, 1)
+            self.monitor.reply = b'{"version":2,"state":"routes","identity":[3,4],"rx":1,"tx":2}'
+            self.monitor.complete()
+            self.monitor.complete()
+            self.assertEqual(show.call_count, 2)
+            message = show.call_args.args[1]
+            self.assertIn("VPN connected", message)
+            self.assertIn("unverified", message)
+            self.assertNotIn("United States", message)
+
+    def test_unsupported_notifications_do_not_block_disconnect(self):
+        with patch.object(WindowTray, "isVisible", return_value=True), \
+                patch.object(WindowTray, "supportsMessages", return_value=False), \
+                patch.object(WindowTray, "showMessage") as show:
+            self.idle()
+            show.assert_not_called()
+            self.assertTrue(self.tray.connect_action.isEnabled())

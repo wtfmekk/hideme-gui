@@ -7,7 +7,7 @@ from .live_client import COMMAND, decode_result
 from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS, PROGRESS_MESSAGES, ProgressReader, CANCEL_BYTE, CANCEL_RESULTS, CancelControl, SWITCH_UNCHANGED_RESULTS, SWITCH_WARNING, connection_action
 from .monitor import parse_reply
 from .session_stats import SessionStats, RequestedServer, Reading
-from .presentation import live_hero, live_subtitle, live_controls
+from .presentation import live_hero, live_subtitle, live_controls, LiveNotices
 
 MONITOR = "/usr/bin/hideme-gui-monitor"
 CLEAN_RESULTS = frozenset(("stopped", "stopped_dns_verified", "failed_clean", "failed_dns_verified")) | CANCEL_RESULTS
@@ -139,6 +139,7 @@ def build_window():
     progress = [ProgressReader()]
     cancellation = CancelControl()
     observation = ObservationGate()
+    notices = LiveNotices()
 
     def log(message):
         if sys.stderr and sys.stderr.isatty():
@@ -154,9 +155,16 @@ def build_window():
                              recovery=recovery[0], paused=observation.paused,
                              requested=requested.name, cancelling=cancellation.requested,
                              uncertain=cancellation.delivery_uncertain)
+        kind = selected_action()
         controls = live_controls(observed[0], recovery[0], busy[0], observation.paused,
-                                 operation[0], selected_action(), cancellation.available,
+                                 operation[0], kind, cancellation.available,
                                  cancellation.requested)
+        routed = observed[0] == "routes" and not recovery[0] and not observation.paused
+        view.tray.set_connection(
+            servers.currentText() if servers.currentData() else None,
+            requested.name if routed else None,
+            kind == "connect" and controls.connect_enabled,
+            routed and controls.disconnect_enabled, busy[0])
         view.set_hero(*live_hero(observed[0], recovery[0], observation.paused, operation[0]))
         status.setText(live_subtitle(observed[0], recovery[0], observation.paused, operation[0]))
         connect.setText(controls.connect_text)
@@ -189,6 +197,7 @@ def build_window():
         name = requested.observe(display)
         view.set_requested(name)
         buttons()
+        view.tray.notify(notices.observe(state, recovery[0]))
 
     def unknown():
         apply({"state": "unknown", "rx": None, "tx": None, "identity": None})
@@ -257,6 +266,7 @@ def build_window():
         log(message)
         cancellation.reset()
         if preserve:
+            view.tray.notify(notices.result(operation[0], code, recovery[0]))
             # Keep the latest real monitor state, recovery latch, server identity
             # and counters. An in-flight read-only sample is still eligible.
             operation[0] = requested_name[0] = None
@@ -271,6 +281,7 @@ def build_window():
             expected_routes[0] = True
         elif code in RECOVERY_RESULTS:
             recovery[0] = True
+        view.tray.notify(notices.result(operation[0], code, recovery[0]))
         if code == "connected" and operation[0] in ("connect", "switch"):
             requested.connected(requested_name[0])
         elif code != "connected" or recovery[0]:
@@ -374,6 +385,17 @@ def build_window():
                 return
         start([kind, host])
 
+    def tray_connect():
+        if selected_action() == "connect" and view.tray.can_start():
+            start(["connect", servers.currentData()])
+
+    def tray_disconnect():
+        if (observed[0] == "routes" and not recovery[0] and not busy[0]
+                and view.tray.can_start()):
+            start(["disconnect"])
+
+    view.tray.connect_action.triggered.connect(tray_connect)
+    view.tray.disconnect_action.triggered.connect(tray_disconnect)
     servers.currentIndexChanged.connect(lambda _index: buttons())
     connect.clicked.connect(connect_or_switch)
     cancel.clicked.connect(request_cancel)

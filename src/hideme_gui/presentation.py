@@ -82,7 +82,7 @@ def diagnostics(*, live, state=None, operation=None, stage=None, result=None,
                 recovery=False, paused=False, requested=None, cancelling=False,
                 uncertain=False):
     """Build the entire clipboard preview from fixed vocabulary only."""
-    header = "hideme-gui 0.0.9.dev1"
+    header = "hideme-gui 0.0.9.dev2"
     if not live:
         from .workflow import Stage
         simulated = state.value if isinstance(state, Stage) else "Unknown"
@@ -122,3 +122,42 @@ def tray_status(live, title, tone):
     if tone not in ("connected", "pending", "idle", "warning"):
         title, tone = "Status unknown", "warning"
     return "Experimental live · " + title + " · Protection unverified", tone
+
+
+class LiveNotices:
+    """One-shot events, independent of Qt, poll frequency and raw helper data."""
+    def __init__(self):
+        self.await_routes = False
+        self.recovery_reported = False
+
+    def observe(self, state, recovery):
+        if recovery:
+            self.await_routes = False
+            if not self.recovery_reported:
+                self.recovery_reported = True
+                return "recovery"
+        else:
+            self.recovery_reported = False
+            if self.await_routes and state == "routes":
+                self.await_routes = False
+                return "connected"
+        return None
+
+    def result(self, operation, code, recovery):
+        from .live_protocol import CANCEL_RESULTS
+        if operation in ("connect", "disconnect", "switch"):
+            self.await_routes = False
+        if recovery:
+            return self.observe(None, True)
+        self.recovery_reported = False
+        if code == "connected":
+            if operation in ("connect", "switch"):
+                self.await_routes = True
+            return None
+        if code in ("stopped", "stopped_dns_verified"):
+            return "disconnected" if operation == "disconnect" else None
+        if code == "denied":
+            return "denied"
+        if code in CANCEL_RESULTS or code == "switch_cancelled_unchanged":
+            return None
+        return "failed"

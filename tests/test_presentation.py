@@ -164,3 +164,35 @@ class TrayStatusTests(unittest.TestCase):
         text, tone = tray_status(True, "VPN connected", "unexpected")
         self.assertEqual(tone, "warning")
         self.assertNotIn("connected", text)
+
+
+class LiveNoticeTests(unittest.TestCase):
+    def setUp(self):
+        from hideme_gui.presentation import LiveNotices
+        self.events = LiveNotices()
+
+    def test_success_requires_fresh_routes_once(self):
+        self.assertIsNone(self.events.observe("routes", False))
+        self.assertIsNone(self.events.result("connect", "connected", False))
+        self.assertIsNone(self.events.observe("unknown", False))
+        self.assertEqual(self.events.observe("routes", False), "connected")
+        self.assertIsNone(self.events.observe("routes", False))
+
+    def test_status_and_cancellation_silent(self):
+        self.assertIsNone(self.events.result("status", "connected", False))
+        self.assertIsNone(self.events.observe("routes", False))
+        self.assertIsNone(self.events.result("status", "stopped", False))
+        self.assertIsNone(self.events.result("connect", "cancelled_dns_verified", False))
+
+    def test_recovery_overrides_success_and_resets_after_cleanup(self):
+        self.events.result("connect", "connected", False)
+        self.assertEqual(self.events.observe("unknown", True), "recovery")
+        self.assertIsNone(self.events.observe("routes", True))
+        self.assertEqual(self.events.result("disconnect", "stopped", False), "disconnected")
+        self.assertIsNone(self.events.observe("routes", False))
+        self.assertEqual(self.events.observe("recovery", True), "recovery")
+
+    def test_failure_and_denial_use_fixed_categories(self):
+        self.assertEqual(self.events.result("connect", "failed_clean", False), "failed")
+        self.assertEqual(self.events.result("connect", "denied", False), "denied")
+        self.assertEqual(self.events.result("connect", "unavailable", True), "recovery")
