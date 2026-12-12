@@ -196,3 +196,20 @@ class LiveNoticeTests(unittest.TestCase):
         self.assertEqual(self.events.result("connect", "failed_clean", False), "failed")
         self.assertEqual(self.events.result("connect", "denied", False), "denied")
         self.assertEqual(self.events.result("connect", "unavailable", True), "recovery")
+
+
+class GuardPresentationTests(unittest.TestCase):
+    def test_guarded_state_no_ordinary_success(self):
+        from hideme_gui.presentation import LiveNotices, diagnostics
+        events = LiveNotices()
+        events.result("switch", "connected", False)
+        self.assertIsNone(events.observe("guarded", False))
+        self.assertIsNone(events.observe("routes", False))
+        self.assertEqual(live_hero("guarded", False, False, None)[1], "warning")
+        report = diagnostics(live=True, state="guarded", requested="Germany")
+        self.assertIn("Guard health unverified", report)
+        self.assertNotIn("Germany", report)
+
+    def test_idle_details_explain_private_state_limit(self):
+        from hideme_gui.presentation import diagnostics
+        self.assertIn("Private recovery records", diagnostics(live=True, state="idle"))

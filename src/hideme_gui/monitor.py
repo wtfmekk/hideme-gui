@@ -9,7 +9,8 @@ from .live_protocol import SWITCH_MARKER
 ENV = {"PATH": "/usr/bin", "LANG": "C", "LC_ALL": "C"}
 UNIT = "hideme-gui-live.service"
 MESSAGES = {
-    "idle": "Managed backend inactive; known VPN routes absent.",
+    "idle": "Managed backend inactive; known VPN routes absent. Private recovery records are not checked by the monitor.",
+    "guarded": "VPN routes observed with a switch guard marker. Guard health unverified. Use authorized status in Details.",
     "routes": "Managed backend running; tested IPv4 and IPv6 routes use vpn. Protection unverified.",
     "degraded": "Backend running but expected tunnel routes are missing or unverified.",
     "transition": "Backend changing state; traffic protection unverified.",
@@ -116,8 +117,14 @@ def sample():
                 routed = route_is_vpn("-4", "1.1.1.1") and route_is_vpn("-6", "2606:4700:4700::1111")
             except (OSError, ValueError, subprocess.SubprocessError, RecursionError):
                 routed = False
-            state = "routes" if routed else "degraded"
-            if routed:
+            # A retained lab marker can be intentional. Its presence alone
+            # proves neither guard health nor cleanup failure.
+            if switch_guard_pending():
+                state = "guarded" if routed else "recovery"
+                if routed and before_index != interface_index():
+                    state = "unknown"
+            elif routed:
+                state = "routes"
                 rx, tx = counter("rx_bytes"), counter("tx_bytes")
                 after_index = interface_index()
                 if before_index != after_index:
@@ -126,6 +133,8 @@ def sample():
                     rx, tx = None, None
                 else:
                     identity = [pid, before_index]
+            else:
+                state = "degraded"
         elif active == "inactive" and sub == "dead" and pid == 0:
             state = "recovery" if residue() else "idle"
         elif active == "failed":

@@ -51,3 +51,10 @@ Settings use $XDG_CONFIG_HOME/hideme-gui/settings.json (normally ~/.config/hidem
 
 ### 0.0.9.dev3-2 title-bar exit
 With Close to tray off, an accepted X close explicitly removes the tray icon and exits the GUI. If connected, accepting the GUI-only warning leaves the VPN running. Declining keeps the window and tray open. Use tray Quit to disconnect before exit. Minimise to tray is independent.
+
+## 0.0.10.dev1 recovery and observations
+After recovery is flagged, a read-only status check cannot clear it. If a previously expected session stops unexpectedly, even a stopped status before the next monitor poll raises recovery. Use Disconnect / recovery. Only a successful explicit disconnect result can release an existing warning. A stopped result alone does not verify DNS restoration. Healthy connected status checks still preserve statistics.
+
+The passive monitor cannot inspect private DNS or recovery records. After restarting, Disconnected describes local observations only. Details explains this limitation. Use the authorized status check for additional evidence. The helper still checks for pending cleanup before connecting.
+
+An active session with sampled VPN routes and a retained experimental marker displays Guard unverified. The marker alone proves neither success nor failure. No green indicator, ordinary connection alert, counters or requested-country claim is shown. An authorized status result is a point-in-time check. The passive display stays qualified while the marker remains. A marker without expected routes on an active session raises recovery. No guard activation or additional automatic authorization is introduced.

@@ -6,6 +6,11 @@ from hideme_gui import monitor as m
 
 
 class MonitorTests(unittest.TestCase):
+    def setUp(self):
+        marker = patch.object(m, "switch_guard_pending", return_value=False)
+        marker.start()
+        self.addCleanup(marker.stop)
+
     @patch.object(m, "unit", return_value=("inactive", "dead", 0))
     @patch.object(m, "residue", return_value=False)
     def test_idle(self, residue, unit):
@@ -90,3 +95,28 @@ class MonitorTests(unittest.TestCase):
     def test_old_monitor_protocol_rejected(self):
         with self.assertRaises(ValueError):
             m.parse_reply(b'{"version":1,"state":"routes","rx":1,"tx":2}')
+
+
+class GuardObservationTests(unittest.TestCase):
+    @patch.object(m, "unit", return_value=("active", "running", 9))
+    @patch.object(m, "route_is_vpn", return_value=True)
+    @patch.object(m, "interface_index", return_value=7)
+    @patch.object(m, "switch_guard_pending", return_value=True)
+    @patch.object(m, "counter")
+    def test_active_marker_is_qualified_without_identity(self, counter, marker, index, route, unit):
+        sample = m.sample()
+        self.assertEqual(sample, dict(version=2, state="guarded", identity=None, rx=None, tx=None))
+        self.assertEqual(m.parse_reply(json.dumps(sample).encode()), sample)
+        counter.assert_not_called()
+
+    @patch.object(m, "unit", return_value=("active", "running", 9))
+    @patch.object(m, "route_is_vpn", return_value=False)
+    @patch.object(m, "switch_guard_pending", return_value=True)
+    def test_marker_without_routes_requires_recovery(self, marker, route, unit):
+        self.assertEqual(m.sample()["state"], "recovery")
+
+    @patch.object(m, "unit", return_value=("active", "running", 9))
+    @patch.object(m, "route_is_vpn", return_value=True)
+    @patch.object(m, "switch_guard_pending", side_effect=PermissionError)
+    def test_unreadable_marker_state_is_unknown(self, marker, route, unit):
+        self.assertEqual(m.sample()["state"], "unknown")

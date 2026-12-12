@@ -56,6 +56,9 @@ def ip_objects(*args):
 def table_state(family, rules):
     args = ("rule", "show") if rules else ("route", "show", "table", "all")
     objects = ip_objects(family, *args)
+    # Match monitor.residue: empty policy rules cannot establish a clean state.
+    if rules and not objects:
+        return "unknown"
     for obj in objects:
         table = obj.get("table")
         if table in (55555, "55555"):

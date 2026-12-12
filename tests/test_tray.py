@@ -443,3 +443,58 @@ class LiveQuitTests(unittest.TestCase):
         self.app.processEvents()
         self.assertTrue(self.window.isVisible())
         self.qt.quit.assert_not_called()
+
+    def check_status(self, reply):
+        from PySide6.QtWidgets import QPushButton
+        button = next(b for b in self.window.findChildren(QPushButton)
+                      if b.text() == "Check status (authorized)")
+        button.click()
+        self.assertEqual(self.helper.arguments()[-1], "status")
+        self.result(reply)
+
+    def observe_state(self, state):
+        import json
+        self.monitor.reply = json.dumps(dict(version=2, state=state, identity=None,
+                                             rx=None, tx=None)).encode()
+        self.monitor.complete()
+
+    def test_status_cannot_release_recovery_then_disconnect_can(self):
+        from PySide6.QtWidgets import QPushButton
+        self.observe_state("idle")
+        self.assertIn("Recovery required", self.tray.toolTip())
+        self.check_status("stopped")
+        self.observe_state("idle")
+        self.assertIn("Recovery required", self.tray.toolTip())
+        self.assertFalse(self.tray.connect_action.isEnabled())
+        button = next(b for b in self.window.findChildren(QPushButton)
+                      if b.text() == "Disconnect / recovery" and b.isVisible())
+        button.click()
+        self.result("stopped_dns_verified")
+        self.observe_state("idle")
+        self.assertTrue(self.tray.connect_action.isEnabled())
+        self.assertIn("Disconnected", self.tray.toolTip())
+
+    def test_status_detects_loss_before_next_poll(self):
+        self.check_status("stopped")
+        self.observe_state("idle")
+        self.assertIn("Recovery required", self.tray.toolTip())
+        self.assertFalse(self.tray.connect_action.isEnabled())
+
+    def test_guarded_routes_remain_qualified_after_status(self):
+        self.observe_state("guarded")
+        self.assertIn("Guard", self.tray.toolTip())
+        self.assertFalse(self.tray.connect_action.isEnabled())
+        self.check_status("connected")
+        self.observe_state("guarded")
+        self.assertIn("Guard", self.tray.toolTip())
+        self.assertNotIn("VPN connected", self.tray.toolTip())
+        self.check_status("switch_guard_recovery")
+        self.observe_state("guarded")
+        self.assertIn("Recovery required", self.tray.toolTip())
+
+    def test_idle_restart_with_pending_dns_blocks_connection(self):
+        self.idle()
+        self.check_status("dns_recovery")
+        self.observe_state("idle")
+        self.assertFalse(self.tray.connect_action.isEnabled())
+        self.assertIn("Recovery required", self.tray.toolTip())

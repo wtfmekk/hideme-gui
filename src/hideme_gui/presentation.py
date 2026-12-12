@@ -13,6 +13,7 @@ def live_hero(state, recovery, paused, operation):
         }.get(operation, ("Checking connection", "pending"))
     return {
         "routes": ("VPN connected", "connected"),
+        "guarded": ("Guard unverified", "warning"),
         "idle": ("Disconnected", "idle"),
         "degraded": ("Connection uncertain", "warning"),
         "transition": ("Changing connection", "pending"),
@@ -27,6 +28,7 @@ def live_subtitle(state, recovery, paused, operation):
         return "Local observations paused; protection unverified."
     return {
         "routes": "IPv4 and IPv6 route samples use VPN.",
+        "guarded": "Routes observed. Check guard status in Details.",
         "idle": "Known VPN routes absent.",
         "degraded": "Expected tunnel routes missing or unverified.",
         "transition": "Backend changing state; protection unverified.",
@@ -82,7 +84,7 @@ def diagnostics(*, live, state=None, operation=None, stage=None, result=None,
                 recovery=False, paused=False, requested=None, cancelling=False,
                 uncertain=False):
     """Build the entire clipboard preview from fixed vocabulary only."""
-    header = "hideme-gui 0.0.9.dev3"
+    header = "hideme-gui 0.0.10.dev1"
     if not live:
         from .workflow import Stage
         simulated = state.value if isinstance(state, Stage) else "Unknown"
@@ -131,6 +133,8 @@ class LiveNotices:
         self.recovery_reported = False
 
     def observe(self, state, recovery):
+        if state == "guarded":
+            self.await_routes = False
         if recovery:
             self.await_routes = False
             if not self.recovery_reported:

@@ -10,8 +10,23 @@ from .session_stats import SessionStats, RequestedServer, Reading
 from .presentation import live_hero, live_subtitle, live_controls, LiveNotices
 
 MONITOR = "/usr/bin/hideme-gui-monitor"
-CLEAN_RESULTS = frozenset(("stopped", "stopped_dns_verified", "failed_clean", "failed_dns_verified")) | CANCEL_RESULTS
+STOP_RESULTS = frozenset(("stopped", "stopped_dns_verified"))
+ROLLBACK_RESULTS = frozenset(("failed_clean", "failed_dns_verified")) | CANCEL_RESULTS | CLEAN_STAGE_RESULTS
 RECOVERY_RESULTS = frozenset(("recovery", "dns_recovery", "unavailable", "busy", "switch_new_blocked", "switch_guard_recovery", "switch_cancelled_held", "switch_failed_held"))
+
+
+def result_state(operation, code, recovery, expected_routes):
+    """Return (recovery required, routes expected) after a final reply."""
+    if operation == "disconnect" and code in STOP_RESULTS:
+        return False, False
+    if code in STOP_RESULTS:
+        # Status can detect unexpected loss, never authorize clearing a latch.
+        return recovery or expected_routes, expected_routes
+    if code in ROLLBACK_RESULTS:
+        return recovery, False
+    if code == "connected":
+        return recovery, True
+    return recovery or code in RECOVERY_RESULTS, expected_routes
 
 
 class ObservationGate:
@@ -222,12 +237,13 @@ def build_window():
 
     def apply(obj):
         state = obj["state"]
-        if state == "recovery" or (expected_routes[0] and state != "routes"):
+        has_routes = state in ("routes", "guarded")
+        if state == "recovery" or (expected_routes[0] and not has_routes):
             recovery[0] = True
         if state != observed[0]:
             log("Monitor: " + state)
         observed[0] = state
-        if state == "routes":
+        if has_routes:
             expected_routes[0] = True
         # Do not display normal statistics or a server claim while recovery is latched.
         display = obj if not recovery[0] else {"state": "unknown"}
@@ -282,7 +298,7 @@ def build_window():
         quitting = window.quit_pending and operation[0] == "disconnect"
         window.quit_pending = False
         busy[0] = False
-        if quitting and code in ("stopped", "stopped_dns_verified"):
+        if quitting and code in STOP_RESULTS:
             if window.finish_close():
                 view.tray.finish_quit()
                 return
@@ -308,13 +324,8 @@ def build_window():
             poll()
             return
         generation[0] += 1
-        if code in CLEAN_RESULTS or code in CLEAN_STAGE_RESULTS:
-            recovery[0] = False
-            expected_routes[0] = False
-        elif code == "connected":
-            expected_routes[0] = True
-        elif code in RECOVERY_RESULTS:
-            recovery[0] = True
+        recovery[0], expected_routes[0] = result_state(
+            operation[0], code, recovery[0], expected_routes[0])
         view.tray.notify(notices.result(operation[0], code, recovery[0]))
         if code == "connected" and operation[0] in ("connect", "switch"):
             requested.connected(requested_name[0])

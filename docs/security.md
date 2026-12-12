@@ -50,3 +50,6 @@ Explicit Disconnect/recovery can now perform targeted mutations only after the d
 
 ## Guarded switching lab (dev1-5)
 Default server switching is blocked pending validation. The VM-only candidate uses a fixed root-controlled nftables table and same-boot ownership marker, optional marked upstream transport, and explicit recovery. No arbitrary firewall input or ruleset flush. A transport mark is not a process identity; privileged marking, foreign mark assignment, other namespaces, raw link-layer traffic and external firewall changes are outside this prototype's scope. No verified continuous protection claim. See [guarded-switch-lab](guarded-switch-lab.md).
+
+## 0.0.10.dev1 observation limits
+Read-only status does not release existing recovery warnings. Local idle observations cannot establish whether private recovery records are pending. An active experimental guard marker qualifies routed observations and requires separate authorized inspection. Empty policy-rule inventories are inconclusive in both passive monitoring and privileged preflight. An empty route list alone remains valid. These checks do not establish leak protection.

@@ -107,3 +107,15 @@ class ClientTests(unittest.TestCase):
         obj = self.sample()
         obj["token"] = "missing"
         self.assertFalse(c.ready(obj))
+
+
+class InventoryTests(unittest.TestCase):
+    @patch.object(p, "ip_objects", return_value=[])
+    def test_empty_rules_unknown_both_families(self, ip):
+        for family in ("-4", "-6"):
+            self.assertEqual(p.table_state(family, True), "unknown")
+
+    @patch.object(p, "ip_objects", return_value=[])
+    def test_empty_routes_still_clear(self, ip):
+        for family in ("-4", "-6"):
+            self.assertEqual(p.table_state(family, False), "clear")

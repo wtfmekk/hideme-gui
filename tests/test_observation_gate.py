@@ -105,3 +105,27 @@ class ObservationGateTests(unittest.TestCase):
         self.assertFalse(self.gate.preserve_result("status", "recovery", "routes", False))
         self.gate.observe_stage("shutdown")
         self.assertFalse(self.gate.preserve_result("status", "connected", "routes", False))
+
+
+class RecoveryResultTests(unittest.TestCase):
+    def test_all_read_only_replies_preserve_existing_latch(self):
+        from hideme_gui.live_protocol import MESSAGES
+        from hideme_gui.live_ui import result_state
+        for code in MESSAGES:
+            with self.subTest(code=code):
+                self.assertTrue(result_state("status", code, True, False)[0])
+
+    def test_only_explicit_success_can_clear_existing_latch(self):
+        from hideme_gui.live_protocol import MESSAGES
+        from hideme_gui.live_ui import result_state
+        for operation in ("disconnect", "connect", "switch", None):
+            for code in MESSAGES:
+                clear = operation == "disconnect" and code in ("stopped", "stopped_dns_verified")
+                with self.subTest(operation=operation, code=code):
+                    self.assertEqual(result_state(operation, code, True, True)[0], not clear)
+
+    def test_stopped_status_distinguishes_idle_from_lost_routes(self):
+        from hideme_gui.live_ui import result_state
+        self.assertEqual(result_state("status", "stopped", False, False), (False, False))
+        self.assertEqual(result_state("status", "stopped", False, True), (True, True))
+        self.assertEqual(result_state("disconnect", "stopped", True, True), (False, False))

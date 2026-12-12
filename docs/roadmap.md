@@ -196,3 +196,9 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 ## 0.0.9.dev3-2 target results
 - User reported 5/5 focused retest checks passed on CachyOS. With Close to tray enabled, X hid the window. With it disabled and the VPN disconnected, X exited the application completely and removed the tray icon. Minimise to tray remained independent. Tray Quit still disconnected and exited correctly.
 - The reported close-to-tray issue is resolved. Full unit-suite output remains unconfirmed (390 expected). Independent leak and VM/firewall checks remain outstanding.
+
+## 0.0.10.dev1 recovery and observation consistency
+- H-01: only successful explicit disconnect can release an existing recovery latch. A stopped status while routes are expected detects loss even before the next monitor poll.
+- M-01: qualify routed observations with a switch marker, suppress ordinary success presentation and explain private recovery visibility in idle Details. No journal access from the GUI. Recovery flags are per process. Restart checks for private state still require explicit authorization.
+- M-02: privileged preflight treats empty IPv4 or IPv6 policy-rule inventories as unknown, matching the passive monitor. Empty route lists remain distinct. No changes to network mutation, policy files, guard activation or authorization.
+- Added 14 tests. Seven new regression cases failed against dev3-2 before correction. Focused run passed 181 with 48 Qt skips. Adapted PySide2 offscreen run passed all 229 focused checks. Full discovery ran 404 with 48 skips, two failures and 12 error records in the same socket and temporary-directory cases as the review environment. PySide6, Arch build and live validation pending. VM and packet testing remain deferred.
