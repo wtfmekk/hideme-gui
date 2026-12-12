@@ -53,6 +53,7 @@ def main():
 
     def refresh():
         stage = workflow.stage
+        view.set_diagnostics(state=stage)
         tone = ("connected" if stage == Stage.CONNECTED else
                 "warning" if stage in (Stage.ERROR, Stage.RECOVERY) else
                 "pending" if stage in PENDING else "idle")

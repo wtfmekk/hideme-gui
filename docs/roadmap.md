@@ -142,3 +142,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 ## 0.0.8.dev2 target results
 - User reported 12/12 live GUI checks passed: compact layout without unnecessary scrolling, ordinary VPN connection, green indicator after routed observation, requested location highlighting, responsive download/upload rates, increasing duration and usage counters, preserved statistics during authorized status check and authorization denial, cleared stats on disconnect, fresh session on reconnect, and cooperative cancellation.
 - These are user-reported target observations, not independent packet-level verification. Dev2 unit-test output has not been supplied; 336 expected tests are not recorded as passed. The VM-only switch guard remains unvalidated and disabled by default. Dev3 diagnostics and polish are next; system tray/settings and experimental alpha remain later milestones.
+
+## 0.0.8.dev3 diagnostics
+- Added an allowlisted Details preview and explicit local clipboard action in both modes. No privileged or networking changes.
+- Focused development run (presentation, observation gate, session stats and dashboard) passed 53 tests with 13 Qt skips because PySide6 was unavailable. Seven new formatter tests passed. The new clipboard widget test awaits Qt execution.
+- Expected full suite 344 (336 expected in dev2 plus eight). Full suite, package build, desktop clipboard and live target checks pending. Verify copy during idle, authorization and normal connection, preserved counters and recovery access, simulation labels and collapsed layout. VM/firewall testing remains deferred. No new protection guarantee.

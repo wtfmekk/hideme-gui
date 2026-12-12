@@ -5,10 +5,11 @@ No backend access, timers, privilege handling, network requests or persisted sta
 from PySide6.QtCore import Qt, QSize, QRectF, QPointF, Signal, QSignalBlocker
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
-    QWidget, QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QScrollArea,
+    QApplication, QWidget, QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QScrollArea,
     QListWidget, QListWidgetItem, QLineEdit, QAbstractItemView, QStyledItemDelegate, QStyle,
 )
 
+from .presentation import diagnostics
 from .session_stats import Reading, format_rate, format_bytes, format_duration
 
 COLORS = {"connected": "#54d6ad", "idle": "#8392a3",
@@ -392,6 +393,14 @@ class Dashboard:
         self.details_layout = QVBoxLayout(self.details)
         self.details_layout.setContentsMargins(12, 10, 12, 10)
         self.details_layout.addWidget(label("Connection details" if live else "Simulation controls", "sectionTitle"))
+        self.live = live
+        self.preview = label("", "muted", True)
+        self.details_layout.addWidget(self.preview)
+        self.copy_button = QPushButton("Copy diagnostics")
+        self.copy_button.setToolTip("Copy only the summary above to the clipboard")
+        self.copy_button.clicked.connect(self._copy_diagnostics)
+        self.details_layout.addWidget(self.copy_button)
+        self.set_diagnostics()
         layout.addWidget(self.details)
         self.details.hide()
         self.details_toggle.toggled.connect(self._toggle_details)
@@ -414,6 +423,16 @@ class Dashboard:
         footer_layout.addLayout(footer)
         outer.addWidget(footer_panel)
         self.set_reading(Reading())
+
+    def set_diagnostics(self, **fields):
+        summary = diagnostics(live=self.live, **fields)
+        if summary != self.preview.text():
+            self.preview.setText(summary)
+            self.copy_button.setText("Copy diagnostics")
+
+    def _copy_diagnostics(self):
+        QApplication.clipboard().setText(self.preview.text())
+        self.copy_button.setText("Copied · Copy again")
 
     def _toggle_details(self, checked):
         self.details.setVisible(checked)

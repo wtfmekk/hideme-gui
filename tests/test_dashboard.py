@@ -124,3 +124,14 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("No VPN protection", view.footer_warning.text())
         window.close()
         window.deleteLater()
+
+    def test_copy_only_on_click_uses_preview(self):
+        with patch("hideme_gui.dashboard.QApplication") as qt:
+            self.view.details_toggle.click()
+            self.view.set_diagnostics(state="routes", requested="Germany")
+            qt.clipboard.assert_not_called()
+            self.view.copy_button.click()
+            qt.clipboard.return_value.setText.assert_called_once_with(self.view.preview.text())
+            self.view.set_diagnostics(state="idle")
+            self.assertEqual(self.view.copy_button.text(), "Copy diagnostics")
+            qt.clipboard.return_value.setText.assert_called_once()

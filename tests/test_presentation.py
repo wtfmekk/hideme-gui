@@ -88,3 +88,53 @@ class LiveControlsTests(unittest.TestCase):
         self.assertIn("recovery", live_subtitle("routes", True, False, None))
         self.assertIn("paused", live_subtitle("routes", False, True, "switch"))
         self.assertIn("samples", live_subtitle("routes", False, False, None))
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def summary(self, **fields):
+        from hideme_gui.presentation import diagnostics
+        return diagnostics(live=True, **fields)
+
+    def test_idle_summary(self):
+        report = self.summary(state="idle")
+        self.assertIn("known VPN routes absent", report)
+        self.assertIn("Operation: None\nLast result: None", report)
+        self.assertIn("protection unverified", report)
+
+    def test_no_raw_values(self):
+        raw = "192.0.2.1\nsecret=token /home/example"
+        report = self.summary(state=raw, operation=raw, stage=raw, result=raw, requested=raw)
+        self.assertNotIn("192.0.2.1", report)
+        self.assertNotIn("secret", self.summary(state="routes", requested=raw))
+        self.assertNotIn("secret", report)
+
+    def test_request_requires_healthy_routes(self):
+        for fields in (dict(state="idle"), dict(state="routes", paused=True),
+                       dict(state="routes", recovery=True)):
+            self.assertNotIn("France", self.summary(requested="France", **fields))
+        self.assertIn("France (exit unverified)", self.summary(state="routes", requested="France"))
+
+    def test_pending_and_previous_result_distinct(self):
+        report = self.summary(operation="status", state="routes", result="denied")
+        self.assertIn("Awaiting authorization", report)
+        self.assertIn("Last result: Administrator authorization denied", report)
+        self.assertIn("IPv4 and IPv6", report)
+
+    def test_cancellation_pending_and_uncertain(self):
+        fields = dict(operation="connect", stage="connect", cancelling=True, paused=True)
+        self.assertIn("Cancellation requested, awaiting result", self.summary(**fields))
+        self.assertIn("delivery uncertain", self.summary(uncertain=True, **fields))
+        self.assertIn("Observation: Paused", self.summary(**fields))
+
+    def test_recovery_survives_previous_success(self):
+        report = self.summary(state="idle", recovery=True, result="connected", stage="connect")
+        self.assertIn("Recovery required: Yes", report)
+        self.assertNotIn("Progress:", report)
+
+    def test_simulation_excludes_live_fields(self):
+        from hideme_gui.presentation import diagnostics
+        from hideme_gui.workflow import Stage
+        report = diagnostics(live=False, state=Stage.CONNECTED, result="connected")
+        self.assertIn("Simulated state: Connected", report)
+        self.assertIn("No real VPN protection", report)
+        self.assertNotIn("Backend reports", report)

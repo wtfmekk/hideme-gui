@@ -76,3 +76,40 @@ def live_controls(state, recovery, busy, paused, operation, kind,
         not busy,
         routed or not idle,
     )
+
+
+def diagnostics(*, live, state=None, operation=None, stage=None, result=None,
+                recovery=False, paused=False, requested=None, cancelling=False,
+                uncertain=False):
+    """Build the entire clipboard preview from fixed vocabulary only."""
+    header = "hideme-gui 0.0.8.dev3"
+    if not live:
+        from .workflow import Stage
+        simulated = state.value if isinstance(state, Stage) else "Unknown"
+        return (header + " · Offline simulation\nSimulated state: " + simulated
+                + "\nNo real VPN protection.")
+
+    from .live_protocol import MESSAGES, PROGRESS_MESSAGES, SERVERS
+    from .monitor import MESSAGES as observations
+    recovery = recovery or state == "recovery"
+    server = "Unknown"
+    if state == "routes" and not recovery and not paused:
+        server = next((name for name, _ in SERVERS if name == requested), server)
+    activity = {None: "None", "connect": "Connect", "disconnect": "Disconnect",
+                "status": "Status check", "switch": "Experimental switch"}
+    lines = [
+        header + " · Experimental live",
+        "Observation: " + ("Paused" if paused else observations.get(state, observations["unknown"])),
+        "Recovery required: " + ("Yes" if recovery else "Not flagged"),
+        "Requested server: " + server + " (exit unverified)",
+        "Operation: " + activity.get(operation, "Unknown"),
+    ]
+    if operation is not None:
+        lines.append("Progress: " + ("Awaiting authorization or first stage" if stage is None
+                                     else PROGRESS_MESSAGES.get(stage, "Unknown")))
+        if cancelling:
+            lines.append("Cancellation: delivery uncertain" if uncertain else
+                         "Cancellation requested, awaiting result")
+    lines.append("Last result: " + ("None" if result is None else MESSAGES.get(result, "Unknown")))
+    lines.append("Traffic and leak protection unverified.")
+    return "\n".join(lines)

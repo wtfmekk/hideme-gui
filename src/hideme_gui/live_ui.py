@@ -5,7 +5,7 @@ import time
 
 from .live_client import COMMAND, decode_result
 from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS, PROGRESS_MESSAGES, ProgressReader, CANCEL_BYTE, CANCEL_RESULTS, CancelControl, SWITCH_UNCHANGED_RESULTS, SWITCH_WARNING, connection_action
-from .monitor import MESSAGES as MONITOR_MESSAGES, parse_reply
+from .monitor import parse_reply
 from .session_stats import SessionStats, RequestedServer, Reading
 from .presentation import live_hero, live_subtitle, live_controls
 
@@ -78,8 +78,6 @@ def build_window():
     view = Dashboard(window, SERVERS, live=True, default_index=len(SERVERS) - 1)
     status, action, servers = view.status, view.action, view.servers
     status.setText(live_subtitle("unknown", False, False, None))
-    observation_detail = label(MONITOR_MESSAGES["unknown"], "muted", True)
-    view.details_layout.addWidget(observation_detail)
     action.setText("No authorized operation yet.")
     view.set_requested(None)
     connect = QPushButton("Connect")
@@ -92,6 +90,7 @@ def build_window():
     view.add_action(cancel, primary=True)
     recover_button = QPushButton("Disconnect / recovery")
     recover_button.setToolTip("Explicit cleanup, including when no tunnel routes are observed.")
+    view.details_layout.addWidget(label("Authorized actions", "sectionTitle"))
     view.details_layout.addWidget(inspect)
     view.details_layout.addWidget(recover_button)
 
@@ -115,6 +114,8 @@ def build_window():
     sample_generation = [-1]
     session = SessionStats()
     requested = RequestedServer()
+    latest_stage = [None]
+    last_result = [None]
     operation = [None]
     requested_name = [None]
     expected_routes = [False]
@@ -131,6 +132,11 @@ def build_window():
         return connection_action(observed[0], busy[0], recovery[0], current, servers.currentData())
 
     def buttons():
+        view.set_diagnostics(state=observed[0], operation=operation[0],
+                             stage=latest_stage[0], result=last_result[0],
+                             recovery=recovery[0], paused=observation.paused,
+                             requested=requested.name, cancelling=cancellation.requested,
+                             uncertain=cancellation.delivery_uncertain)
         controls = live_controls(observed[0], recovery[0], busy[0], observation.paused,
                                  operation[0], selected_action(), cancellation.available,
                                  cancellation.requested)
@@ -158,8 +164,6 @@ def build_window():
         if state != observed[0]:
             log("Monitor: " + state)
         observed[0] = state
-        observation_detail.setText(MONITOR_MESSAGES[state] + (
-            "\nRecovery required before another connection." if recovery[0] else ""))
         if state == "routes":
             expected_routes[0] = True
         # Do not display normal statistics or a server claim while recovery is latched.
@@ -213,6 +217,7 @@ def build_window():
         preserve = observation.preserve_result(operation[0], code, observed[0], recovery[0])
         busy[0] = False
         observation.reset()
+        last_result[0] = code
         message = MESSAGES[code]
         if cancellation.requested and code == "connected":
             message = ("Cancellation was not accepted before connection completed. "
@@ -243,7 +248,6 @@ def build_window():
             requested.clear()
         operation[0] = requested_name[0] = None
         observed[0] = "unknown"
-        observation_detail.setText("Refreshing local observations…")
         session.reset()
         view.set_reading(Reading())
         view.set_requested(None)
@@ -256,6 +260,7 @@ def build_window():
         if not os.path.isfile(COMMAND[1]):
             update("unavailable")
             return
+        latest_stage[0] = None
         operation[0] = args[0]
         requested_name[0] = servers.currentText() if args[0] in ("connect", "switch") else None
         progress[0] = ProgressReader()
@@ -284,9 +289,6 @@ def build_window():
 
     def pause_observations():
         generation[0] += 1
-        observation_detail.setText(("Experimental guarded switch; traffic protection unverified." if operation[0] == "switch"
-                        else "Local monitoring paused during authorized operation.") +
-                       ("\nRecovery required before another connection." if recovery[0] else ""))
         session.reset()
         view.set_reading(Reading())
         view.set_requested(None)
@@ -298,6 +300,7 @@ def build_window():
         for stage in progress[0].feed(raw):
             if observation.observe_stage(stage):
                 pause_observations()
+            latest_stage[0] = stage
             cancellation.observe(stage)
             message = PROGRESS_MESSAGES[stage]
             if cancellation.requested and cancellation.eligible:
@@ -322,6 +325,7 @@ def build_window():
         elif error == QProcess.ProcessError.WriteError and busy[0] and cancellation.requested:
             cancellation.delivery_uncertain = True
             action.setText("Cancellation delivery uncertain; awaiting authorized result.")
+            buttons()
             log("Cancellation delivery uncertain; awaiting authorized result.")
 
     def connect_or_switch():
