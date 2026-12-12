@@ -221,3 +221,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - L-01: one runtime version for diagnostics and crash reports, cross-checked against PKGBUILD and pyproject.toml. The crash frame allowlist covers all 24 packaged frontend modules. No raw exception messages or locals.
 - L-02: distinguish pkexec dismissal from broader authorization or launch failure across the status, live, preflight and token clients. Client-only outcomes do not expand the privileged reply schema. Pre-start outcomes preserve observations. Contradictory exits after controller progress are treated as uncertain.
 - Added 12 tests. Focused run passed 166. Separate adapted PySide2 offscreen run passed 356. Package staging matched 60 files and the version check rejected a stale runtime version. Full discovery ran 426 with 50 Qt skips, one failure and 12 error records in the same restricted Unix socket cases. Native CachyOS checks pending. VM and independent leak validation remain deferred.
+
+## 0.0.10.dev3 CachyOS results
+- User reported all 13 validation checks passed, including all 426 unit tests, package build, 60 installed file checks, pacman verification, startup and the 0.0.10.dev3 diagnostics version.
+- Dismissing authorization displayed appropriate messages and preserved the VPN connection and session statistics. Tray notifications, normal connect and disconnect, Disconnect and Quit, and settings persistence also passed.
+- Crash metadata and contradictory authorization outcomes were covered by offline tests. Independent leak and VM/firewall validation remain outstanding.
