@@ -12,6 +12,8 @@ MAX_RESPONSE = 65536
 class ErrorKind(str, Enum):
     AUTH = "Authentication rejected"
     PERMISSION = "Service access denied"
+    DISMISSED = "Administrator authorization dismissed."
+    AUTHORIZATION_FAILED = "Administrator authorization or helper launch failed."
     TIMEOUT = "Service request timed out"
     UNAVAILABLE = "Service unavailable"
     PROTOCOL = "Invalid service response"

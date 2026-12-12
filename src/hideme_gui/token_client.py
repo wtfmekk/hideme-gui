@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 
+from .helper_client import PKEXEC_ERRORS
+
 COMMAND = ("/usr/bin/pkexec", "/usr/lib/hideme-gui/token-helper")
 MESSAGES = {
     "missing": "No token; anonymous initial issuance is not supported by this CLI.",
@@ -50,8 +52,8 @@ def main():
     except (OSError, subprocess.TimeoutExpired):
         print("Token helper unavailable or timed out")
         return 1
-    if result.returncode in (126, 127):
-        print("Service access denied")
+    if result.returncode in PKEXEC_ERRORS:
+        print(PKEXEC_ERRORS[result.returncode].value)
         return 1
     code = parse_reply(result.stdout) if result.returncode == 0 else None
     if code is None:

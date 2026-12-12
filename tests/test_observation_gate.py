@@ -129,3 +129,13 @@ class RecoveryResultTests(unittest.TestCase):
         self.assertEqual(result_state("status", "stopped", False, False), (False, False))
         self.assertEqual(result_state("status", "stopped", False, True), (True, True))
         self.assertEqual(result_state("disconnect", "stopped", True, True), (False, False))
+
+
+class AuthorizationGateTests(unittest.TestCase):
+    def test_only_prestart_authorization_outcomes_preserve_observation(self):
+        for code in ("dismissed", "authorization_failed"):
+            for stage in ("preflight", "shutdown"):
+                gate = ObservationGate()
+                self.assertTrue(gate.preserve_result("disconnect", code, "routes"))
+                gate.observe_stage(stage)
+                self.assertFalse(gate.preserve_result("disconnect", code, "routes"))

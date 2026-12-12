@@ -213,3 +213,19 @@ class GuardPresentationTests(unittest.TestCase):
     def test_idle_details_explain_private_state_limit(self):
         from hideme_gui.presentation import diagnostics
         self.assertIn("Private recovery records", diagnostics(live=True, state="idle"))
+
+
+class AuthorizationNoticeTests(unittest.TestCase):
+    def test_launch_outcomes_use_distinct_notices(self):
+        from hideme_gui.presentation import LiveNotices, diagnostics
+        events = LiveNotices()
+        for code, message in (("dismissed", "Administrator authorization dismissed."),
+                              ("authorization_failed", "Administrator authorization or helper launch failed.")):
+            self.assertEqual(events.result("status", code, False), code)
+            self.assertIn(message, diagnostics(live=True, result=code))
+
+    def test_authorization_messages_do_not_clear_recovery(self):
+        from hideme_gui.presentation import LiveNotices
+        events = LiveNotices()
+        self.assertEqual(events.result("disconnect", "dismissed", True), "recovery")
+        self.assertIsNone(events.result("disconnect", "authorization_failed", True))

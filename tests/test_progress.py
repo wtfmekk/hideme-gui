@@ -128,3 +128,19 @@ class ProgressTests(unittest.TestCase):
         with patch.object(c, "COMMAND", (sys.executable, "-c", script)):
             self.assertEqual(c.run_with_progress([], seen.append), "unavailable")
         self.assertEqual(seen, ["connect"])
+
+    def test_pkexec_errors_after_progress_are_uncertain(self):
+        for code in (126, 127):
+            script = ("import sys; print('HIDEME_GUI_STAGE status', file=sys.stderr); "
+                      f"sys.exit({code})")
+            seen = []
+            with patch.object(c, "COMMAND", (sys.executable, "-c", script)):
+                self.assertEqual(c.run_with_progress([], seen.append), "unavailable")
+            self.assertEqual(seen, ["status"])
+
+    def test_launch_results_are_local_only(self):
+        for code, name in ((126, "dismissed"), (127, "authorization_failed")):
+            self.assertEqual(c.decode_result(code, b"secret"), name)
+            self.assertNotIn("secret", c.MESSAGES[name])
+            raw = ('{"version":1,"result":"' + name + '"}').encode()
+            self.assertEqual(c.decode_result(0, raw), "unavailable")

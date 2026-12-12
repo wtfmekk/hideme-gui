@@ -1,6 +1,7 @@
 """Opt-in live diagnostics only; no tunnel mutations."""
 import os
 
+from .helper_client import PKEXEC_ERRORS
 from .preflight_client import COMMAND, parse_reply, summary
 
 
@@ -33,8 +34,8 @@ def build_window():
         timer.stop()
         button.setEnabled(True)
         raw = bytes(process.readAllStandardOutput())
-        if code in (126, 127):
-            status.setText("Preflight authorization denied.")
+        if exit_status == QProcess.ExitStatus.NormalExit and code in PKEXEC_ERRORS:
+            status.setText(PKEXEC_ERRORS[code].value)
             return
         try:
             if code != 0 or exit_status != QProcess.ExitStatus.NormalExit:

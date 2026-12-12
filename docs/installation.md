@@ -44,7 +44,7 @@ pkaction --action-id org.hideme_gui.status --verbose
 hideme-gui-status
 ```
 
-Check that active defaults show auth_admin and other/inactive show no. First cancel the administrator prompt: expect Service access denied. Run again and authenticate through the desktop PolicyKit dialog: expect {"state": "clean", "rx": null, "tx": null} if the backend is idle, followed by the protection disclaimer. A connected or routed backend may return a different known state; do not infer protection from it. If no prompt appears, report that instead of assuming the policy works. If the service is absent, an authorized request should report Service unavailable. Do not change permissions to make the diagnostic work.
+Check that active defaults show auth_admin and other/inactive show no. First dismiss the administrator prompt. Expect “Administrator authorization dismissed.” if the agent reports dismissal, or the broader authorization or helper launch failure if it reports a generic error. Run again and authenticate through the desktop PolicyKit dialog: expect {"state": "clean", "rx": null, "tx": null} if the backend is idle, followed by the protection disclaimer. A connected or routed backend may return a different known state; do not infer protection from it. If no prompt appears, report that instead of assuming the policy works. If the service is absent, an authorized request should report Service unavailable. Do not change permissions to make the diagnostic work.
 
 Also verify a direct normal-user invocation of /usr/lib/hideme-gui/status-helper exits with status 2 and no output. Inactive-session denial needs a separate test in an appropriately inactive session; local policy overrides and authentication agents may affect prompts.
 

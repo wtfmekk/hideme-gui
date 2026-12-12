@@ -216,3 +216,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 ## 0.0.10.dev2 CachyOS results
 - User reported 11/11 checks passed, including all 414 tests, package build, all 60 installed file checks, pacman verification, preflight, startup, preserved settings, normal connection, authorized status, tray controls and Disconnect and Quit.
 - Contention and token replacement were tested offline. This checklist did not require live token renewal or independent leak testing.
+
+## 0.0.10.dev3 crash metadata and authorization reporting
+- L-01: one runtime version for diagnostics and crash reports, cross-checked against PKGBUILD and pyproject.toml. The crash frame allowlist covers all 24 packaged frontend modules. No raw exception messages or locals.
+- L-02: distinguish pkexec dismissal from broader authorization or launch failure across the status, live, preflight and token clients. Client-only outcomes do not expand the privileged reply schema. Pre-start outcomes preserve observations. Contradictory exits after controller progress are treated as uncertain.
+- Added 12 tests. Focused run passed 166. Separate adapted PySide2 offscreen run passed 356. Package staging matched 60 files and the version check rejected a stale runtime version. Full discovery ran 426 with 50 Qt skips, one failure and 12 error records in the same restricted Unix socket cases. Native CachyOS checks pending. VM and independent leak validation remain deferred.

@@ -125,7 +125,7 @@ class ClientTests(unittest.TestCase):
         run.return_value = subprocess.CompletedProcess(COMMAND, 126, b"secret")
         with self.assertRaises(BackendError) as cm:
             request_status()
-        self.assertEqual(cm.exception.kind, ErrorKind.PERMISSION)
+        self.assertEqual(cm.exception.kind, ErrorKind.DISMISSED)
 
     @patch("hideme_gui.helper_client.os.geteuid", return_value=1000)
     @patch("hideme_gui.helper_client.os.path.isfile", return_value=False)
@@ -164,3 +164,26 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(action.findtext("annotate"), COMMAND[1])
         self.assertEqual(action.find("annotate").get("key"), "org.freedesktop.policykit.exec.path")
         self.assertTrue((root / "packaging/polkit/status-helper").read_text().startswith("#!/usr/bin/python3 -IS\n"))
+
+
+class AuthorizationOutcomeTests(unittest.TestCase):
+    @patch("hideme_gui.helper_client.os.geteuid", return_value=1000)
+    @patch("hideme_gui.helper_client.os.path.isfile", return_value=True)
+    @patch("hideme_gui.helper_client.subprocess.run")
+    def test_launch_failure_is_not_service_denial(self, run, exists, uid):
+        run.return_value = subprocess.CompletedProcess(COMMAND, 127, b"secret")
+        with self.assertRaises(BackendError) as cm:
+            request_status()
+        self.assertEqual(cm.exception.kind, ErrorKind.AUTHORIZATION_FAILED)
+        self.assertNotIn("secret", str(cm.exception))
+
+    def test_preflight_and_token_cli_use_fixed_outcomes(self):
+        from hideme_gui import token_client, preflight_client
+        for client, args in ((token_client, ["check"]), (preflight_client, [])):
+            for code, kind in ((126, ErrorKind.DISMISSED), (127, ErrorKind.AUTHORIZATION_FAILED)):
+                reply = subprocess.CompletedProcess([], code, b"secret")
+                with patch("sys.argv", ["test", *args]), patch("os.geteuid", return_value=1000), \
+                        patch("os.path.isfile", return_value=True), patch("subprocess.run", return_value=reply), \
+                        patch("builtins.print") as output:
+                    self.assertEqual(client.main(), 1)
+                    output.assert_called_once_with(kind.value)

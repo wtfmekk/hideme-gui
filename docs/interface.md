@@ -58,3 +58,8 @@ After recovery is flagged, a read-only status check cannot clear it. If a previo
 The passive monitor cannot inspect private DNS or recovery records. After restarting, Disconnected describes local observations only. Details explains this limitation. Use the authorized status check for additional evidence. The helper still checks for pending cleanup before connecting.
 
 An active session with sampled VPN routes and a retained experimental marker displays Guard unverified. The marker alone proves neither success nor failure. No green indicator, ordinary connection alert, counters or requested-country claim is shown. An authorized status result is a point-in-time check. The passive display stays qualified while the marker remains. A marker without expected routes on an active session raises recovery. No guard activation or additional automatic authorization is introduced.
+
+## 0.0.10.dev3 authorization outcomes
+The GUI, tray, copied diagnostics and command-line clients distinguish a dismissed administrator prompt (pkexec exit 126) from a broader authorization or helper launch failure (127). The latter includes policy refusal, authentication failure and other errors. The client cannot infer which occurred. See the [pkexec return values](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html).
+
+Before any controller progress, both outcomes preserve current passive observations and any existing recovery warning. Neither confirms a connection or a disconnect. If either code follows a controller stage, the live client treats the result as uncertain and requires recovery. Missing or invalid helper responses remain separate. No raw authorization output appears in notifications or diagnostics.

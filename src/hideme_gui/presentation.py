@@ -1,6 +1,9 @@
 """Pure visual state mapping; never infer packet protection from observations."""
 from dataclasses import dataclass
 
+from . import __version__
+from .helper_client import AUTH_MESSAGES
+
 
 def live_hero(state, recovery, paused, operation):
     if recovery:
@@ -84,14 +87,15 @@ def diagnostics(*, live, state=None, operation=None, stage=None, result=None,
                 recovery=False, paused=False, requested=None, cancelling=False,
                 uncertain=False):
     """Build the entire clipboard preview from fixed vocabulary only."""
-    header = "hideme-gui 0.0.10.dev2"
+    header = "hideme-gui " + __version__
     if not live:
         from .workflow import Stage
         simulated = state.value if isinstance(state, Stage) else "Unknown"
         return (header + " · Offline simulation\nSimulated state: " + simulated
                 + "\nNo real VPN protection.")
 
-    from .live_protocol import MESSAGES, PROGRESS_MESSAGES, SERVERS
+    from .live_client import MESSAGES
+    from .live_protocol import PROGRESS_MESSAGES, SERVERS
     from .monitor import MESSAGES as observations
     recovery = recovery or state == "recovery"
     server = "Unknown"
@@ -160,8 +164,8 @@ class LiveNotices:
             return None
         if code in ("stopped", "stopped_dns_verified"):
             return "disconnected" if operation == "disconnect" else None
-        if code == "denied":
-            return "denied"
+        if code in AUTH_MESSAGES or code == "denied":
+            return code
         if code in CANCEL_RESULTS or code == "switch_cancelled_unchanged":
             return None
         return "failed"

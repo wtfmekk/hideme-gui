@@ -6,8 +6,17 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
-APP_VERSION = "0.0.6.dev1"
-_MODULES = {"__main__.py", "backend.py", "mock.py", "crash.py", "diagnostics.py", "helper_client.py", "token_client.py", "workflow.py", "simulation.py", "simulation_log.py"}
+from . import __version__ as APP_VERSION
+
+# Explicit frontend filenames only. Never include arguments, paths or raw text.
+_MODULES = frozenset({
+    "__init__.py", "__main__.py", "backend.py", "crash.py", "dashboard.py",
+    "diagnostics.py", "helper_client.py", "install_check.py", "leak_check.py",
+    "live_check_ui.py", "live_client.py", "live_protocol.py", "live_ui.py",
+    "mock.py", "monitor.py", "preflight_client.py", "presentation.py",
+    "session_stats.py", "settings.py", "simulation.py", "simulation_log.py",
+    "token_client.py", "tray.py", "workflow.py",
+})
 _KINDS = {RuntimeError, ValueError, TypeError, AttributeError, OSError,
           ImportError, KeyError, IndexError, AssertionError, MemoryError}
 

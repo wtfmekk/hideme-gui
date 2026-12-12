@@ -7,6 +7,9 @@ from .backend import BackendError, ErrorKind, State, parse_state
 
 COMMAND = ("/usr/bin/pkexec", "/usr/lib/hideme-gui/status-helper")
 MAX_REPLY = 1024
+# Local process outcomes, separate from the helper reply schema.
+PKEXEC_ERRORS = {126: ErrorKind.DISMISSED, 127: ErrorKind.AUTHORIZATION_FAILED}
+AUTH_MESSAGES = {kind.name.lower(): kind.value for kind in PKEXEC_ERRORS.values()}
 ERRORS = {
     "auth": ErrorKind.AUTH, "permission": ErrorKind.PERMISSION,
     "timeout": ErrorKind.TIMEOUT, "unavailable": ErrorKind.UNAVAILABLE,
@@ -58,8 +61,8 @@ def request_status() -> State:
         raise BackendError(ErrorKind.TIMEOUT) from None
     except OSError:
         raise BackendError(ErrorKind.UNAVAILABLE) from None
-    if result.returncode in (126, 127):
-        raise BackendError(ErrorKind.PERMISSION)
+    if result.returncode in PKEXEC_ERRORS:
+        raise BackendError(PKEXEC_ERRORS[result.returncode])
     if result.returncode != 0:
         raise BackendError(ErrorKind.REMOTE)
     return parse_reply(result.stdout)

@@ -3,10 +3,12 @@ from PySide6.QtCore import Qt, QTimer, QRectF, QPointF
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
+from .helper_client import AUTH_MESSAGES
 from .presentation import tray_status
 
 
 NOTICES = {
+    **AUTH_MESSAGES,
     "connected": "VPN connected. Route samples use the VPN. Protection unverified.",
     "disconnected": "VPN disconnected.",
     "recovery": "Recovery required. Open hide.me GUI and use Disconnect / recovery.",

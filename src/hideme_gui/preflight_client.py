@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 
+from .helper_client import PKEXEC_ERRORS
 from .monitor import switch_guard_pending
 
 COMMAND = ("/usr/bin/pkexec", "/usr/lib/hideme-gui/preflight-helper")
@@ -58,8 +59,8 @@ def main():
     try:
         result = subprocess.run(COMMAND, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, cwd="/", timeout=180, check=False)
-        if result.returncode in (126, 127):
-            print("Preflight authorization denied.")
+        if result.returncode in PKEXEC_ERRORS:
+            print(PKEXEC_ERRORS[result.returncode].value)
             return 1
         if result.returncode != 0:
             raise ValueError

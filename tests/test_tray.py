@@ -498,3 +498,24 @@ class LiveQuitTests(unittest.TestCase):
         self.observe_state("idle")
         self.assertFalse(self.tray.connect_action.isEnabled())
         self.assertIn("Recovery required", self.tray.toolTip())
+
+    def test_prestart_outcomes_preserve_session_and_report_distinct_messages(self):
+        from PySide6.QtWidgets import QLabel
+        from hideme_gui.tray import NOTICES
+        for exit_code, result in ((126, "dismissed"), (127, "authorization_failed")):
+            self.tray.disconnect_action.trigger()
+            self.helper.reply = b"private data"
+            self.helper.complete(exit_code)
+            self.assertIn("VPN connected", self.tray.toolTip())
+            self.assertTrue(self.tray.disconnect_action.isEnabled())
+            text = "\n".join(widget.text() for widget in self.window.findChildren(QLabel))
+            self.assertIn("Last result: " + NOTICES[result], text)
+            self.assertNotIn("private data", text)
+        self.assertNotEqual(NOTICES["dismissed"], NOTICES["authorization_failed"])
+
+    def test_launch_failure_after_progress_requires_recovery(self):
+        self.tray.disconnect_action.trigger()
+        with patch.object(self.helper, "readAllStandardError", return_value=b"HIDEME_GUI_STAGE shutdown\n"):
+            self.helper.complete(127)
+        self.assertIn("Recovery required", self.tray.toolTip())
+        self.assertFalse(self.tray.connect_action.isEnabled())

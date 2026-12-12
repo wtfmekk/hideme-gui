@@ -116,7 +116,7 @@ class LiveTests(unittest.TestCase):
 
     def test_sanitized_reply(self):
         self.assertEqual(decode_result(0, b'{"version":1,"result":"connected"}'), "connected")
-        self.assertEqual(decode_result(126, b"secret"), "denied")
+        self.assertEqual(decode_result(126, b"secret"), "dismissed")
         self.assertEqual(decode_result(0, b'{"version":1,"result":"connected","token":"secret"}'), "unavailable")
         self.assertEqual(decode_result(0, b'{"version":1,"result":"secret"}'), "unavailable")
 

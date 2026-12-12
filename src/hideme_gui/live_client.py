@@ -4,14 +4,16 @@ import subprocess
 import selectors
 import sys
 
-from .live_protocol import valid_args, parse_reply, MESSAGES, PROGRESS_MESSAGES, ProgressReader, SWITCH_WARNING
+from .helper_client import PKEXEC_ERRORS, AUTH_MESSAGES
+from .live_protocol import valid_args, parse_reply, MESSAGES as REPLIES, PROGRESS_MESSAGES, ProgressReader, SWITCH_WARNING
 
+MESSAGES = {**REPLIES, **AUTH_MESSAGES}
 COMMAND = ("/usr/bin/pkexec", "/usr/lib/hideme-gui/live-helper")
 
 
-def decode_result(code, raw):
-    if code in (126, 127):
-        return "denied"
+def decode_result(code, raw, *, started=False):
+    if code in PKEXEC_ERRORS:
+        return "unavailable" if started else PKEXEC_ERRORS[code].name.lower()
     try:
         if code != 0:
             raise ValueError
@@ -25,6 +27,7 @@ def run_with_progress(args, on_stage):
     # Do not terminate a privileged operation because a client timer expires.
     reader = ProgressReader()
     raw = bytearray()
+    started = False
     with subprocess.Popen((*COMMAND, *args), stdin=subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           cwd="/") as child:
@@ -41,8 +44,9 @@ def run_with_progress(args, on_stage):
                         raw.extend(chunk[:max(0, 1025 - len(raw))])
                     else:
                         for stage in reader.feed(chunk):
+                            started = True
                             on_stage(stage)
-        return decode_result(child.wait(), bytes(raw))
+        return decode_result(child.wait(), bytes(raw), started=started)
 
 
 def main():

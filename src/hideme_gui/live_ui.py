@@ -3,8 +3,9 @@ import os
 import sys
 import time
 
-from .live_client import COMMAND, decode_result
-from .live_protocol import SERVERS, MESSAGES, CLEAN_STAGE_RESULTS, PROGRESS_MESSAGES, ProgressReader, CANCEL_BYTE, CANCEL_RESULTS, CancelControl, SWITCH_UNCHANGED_RESULTS, SWITCH_WARNING, connection_action
+from .helper_client import AUTH_MESSAGES
+from .live_client import COMMAND, decode_result, MESSAGES
+from .live_protocol import SERVERS, CLEAN_STAGE_RESULTS, PROGRESS_MESSAGES, ProgressReader, CANCEL_BYTE, CANCEL_RESULTS, CancelControl, SWITCH_UNCHANGED_RESULTS, SWITCH_WARNING, connection_action
 from .monitor import parse_reply
 from .session_stats import SessionStats, RequestedServer, Reading
 from .presentation import live_hero, live_subtitle, live_controls, LiveNotices
@@ -54,7 +55,7 @@ class ObservationGate:
     def preserve_result(self, operation, code, state=None, recovery=False):
         if self.paused:
             return False
-        if code == "denied":
+        if code in AUTH_MESSAGES or code == "denied":
             return not self.started
         if operation == "status" and code == "connected":
             # Read-only confirmation cannot recreate a lost observation or
@@ -292,7 +293,7 @@ def build_window():
     def update(code):
         # A real PolicyKit denial cannot follow a root-controller stage.
         # Treat contradictory evidence as unknown, not unchanged.
-        if code == "denied" and observation.started:
+        if (code in AUTH_MESSAGES or code == "denied") and observation.started:
             code = "unavailable"
         preserve = observation.preserve_result(operation[0], code, observed[0], recovery[0])
         quitting = window.quit_pending and operation[0] == "disconnect"
@@ -312,7 +313,7 @@ def build_window():
                        "Use Disconnect / recovery to stop the connection. " + message)
         elif cancellation.requested and code == "unavailable":
             message = "Cancellation outcome unknown. " + message
-        action.setText("Last authorized result: " + message)
+        action.setText("Last result: " + message)
         log(message)
         cancellation.reset()
         if preserve:
@@ -400,7 +401,8 @@ def build_window():
     def finish(code, exit_status):
         progress_ready()
         raw = bytes(process.readAllStandardOutput())
-        update(decode_result(code, raw) if exit_status == QProcess.ExitStatus.NormalExit
+        update(decode_result(code, raw, started=observation.started)
+               if exit_status == QProcess.ExitStatus.NormalExit
                else "unavailable")
 
     def failed(error):
