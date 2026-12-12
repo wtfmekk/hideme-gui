@@ -192,3 +192,7 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - User reported 14/15 dev3 checks passed on CachyOS, including login launch. With Close to tray disabled, X closed the window but left the tray running.
 - Accepted title-bar closes now schedule explicit tray shutdown after closeEvent. Busy and declined closes stay open. Tray Quit retains its authorized disconnect flow.
 - Added three tests (390 expected overall). Two failed before the fix. Adapted PySide2 offscreen run passed 123 after the fix. A separate offscreen event loop with automatic last-window quit disabled exited with the tray hidden. Focused run passed 79 with 44 Qt skips. Native CachyOS retest pending.
+
+## 0.0.9.dev3-2 target results
+- User reported 5/5 focused retest checks passed on CachyOS. With Close to tray enabled, X hid the window. With it disabled and the VPN disconnected, X exited the application completely and removed the tray icon. Minimise to tray remained independent. Tray Quit still disconnected and exited correctly.
+- The reported close-to-tray issue is resolved. Full unit-suite output remains unconfirmed (390 expected). Independent leak and VM/firewall checks remain outstanding.
