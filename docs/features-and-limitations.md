@@ -1,6 +1,6 @@
 # Features and alpha limits
 
-The target is CachyOS and Arch Linux with Python, PySide6 and hide-client 0.9.14. This describes development build `0.0.10.dev4-2`. See the [changelog](../CHANGELOG.md) for the progression.
+The target is CachyOS and Arch Linux with Python, PySide6 and hide-client 0.9.14. This describes alpha build `0.1.0a1-1`. See the [changelog](../CHANGELOG.md) for the progression.
 
 ## Available by 0.0.7.dev0
 

@@ -5,10 +5,10 @@
 
 A lightweight Qt 6 desktop client for hide.me on CachyOS and Arch Linux. Choose a free server, manage a connection from the dashboard or tray, and see transfer rates and session totals without running the desktop as root.
 
-> **Unofficial · Pre-alpha software**  
+> **Unofficial · Experimental alpha software**  
 > This community project is independent of hide.me. The default launch is an offline simulation. Live mode can change routing and DNS, interrupt connectivity, or leave cleanup pending.
 
-**Development build** `0.0.10.dev4-2` on `develop` · **Planned first public alpha** `0.1.0-alpha.1` (unreleased)
+**[Alpha 1 release notes](RELEASE_NOTES.md)** · `v0.1.0-alpha.1` · Arch package `hideme-gui-dev 0.1.0a1-1`
 
 ## Choose a starting point
 

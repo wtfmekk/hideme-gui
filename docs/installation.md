@@ -1,6 +1,6 @@
 # Install and remove hideme-gui on CachyOS or Arch Linux
 
-**Unofficial pre-alpha build** · `hideme-gui-dev` · `0.0.10.dev4-2` · [Back to README](https://github.com/wtfmekk/hideme-gui/blob/develop/README.md)
+**Unofficial alpha build** · `hideme-gui-dev` · `0.1.0a1-1` · [Back to README](https://github.com/wtfmekk/hideme-gui/blob/develop/README.md)
 
 > Use a normal desktop account. Never run `makepkg`, the GUI, tests or checkout helpers as root. Use administrator privileges for package management and the specific installed actions you approve. Do not install privileged files manually from a writable checkout.
 
@@ -32,7 +32,7 @@ git clone --branch develop https://github.com/wtfmekk/hideme-gui.git
 cd hideme-gui
 ```
 
-Confirm the branch is `develop`. In an existing checkout, review local changes before updating with `git pull --ff-only origin develop`. Record the commit you intend to build.
+These commands follow ongoing development. For a published alpha, use the exact release tag in place of `develop` in the clone command. For an existing development checkout, review local changes before updating with `git pull --ff-only origin develop`. Record the commit you intend to build.
 
 ```sh
 git status --short --branch
@@ -63,14 +63,14 @@ Stop on any failure. The recipe repeats the suite in `check()`, compares package
 Use the exact archive path printed by `makepkg --packagelist`. For this revision with standard Arch compression, the commands are below. Substitute the printed path if your output directory or compression differs.
 
 ```sh
-pacman -Qip ./hideme-gui-dev-0.0.10.dev4-2-any.pkg.tar.zst
-pacman -Qlp ./hideme-gui-dev-0.0.10.dev4-2-any.pkg.tar.zst
+pacman -Qip ./hideme-gui-dev-0.1.0a1-1-any.pkg.tar.zst
+pacman -Qlp ./hideme-gui-dev-0.1.0a1-1-any.pkg.tar.zst
 ```
 
 Compare the contents with the layout below. If the package name, version or files are unexpected, stop. Once satisfied, install the reviewed archive.
 
 ```sh
-sudo pacman -U ./hideme-gui-dev-0.0.10.dev4-2-any.pkg.tar.zst
+sudo pacman -U ./hideme-gui-dev-0.1.0a1-1-any.pkg.tar.zst
 ```
 
 Alternatively, after reviewing the source and recipe, `env BUILDDIR="$HOME/.cache/hideme-gui-makepkg" makepkg -si` builds and asks pacman to install in one flow. Use one installation route. The separate build and install steps above give you an archive inspection point.
@@ -86,7 +86,7 @@ Alternatively, after reviewing the source and recipe, `env BUILDDIR="$HOME/.cach
 | `/usr/share/polkit-1/actions/` | Four action definitions, each named after its action ID with a `.policy` suffix |
 | `/usr/lib/systemd/system/hideme-gui-live.service` | Dedicated service managed by the authorized live helper |
 | `/usr/share/applications/hideme-gui.desktop` | **hide.me GUI (Development)**, which starts `/usr/bin/hideme-gui` in simulation |
-| `/usr/share/doc/hideme-gui/` | Eight packaged guides. The roadmap, feature matrix, troubleshooting guide, README and changelog stay in the repository. |
+| `/usr/share/doc/hideme-gui/` | Eight packaged guides. The roadmap, feature matrix, troubleshooting guide, README, release notes and changelog stay in the repository. |
 | `/usr/share/licenses/hideme-gui-dev/LICENSE` | GNU GPL version 3 text for the frontend |
 
 Run these checks as your normal user.

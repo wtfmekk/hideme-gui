@@ -1,3 +1,3 @@
 """Unofficial hide.me desktop frontend."""
 
-__version__ = "0.0.10.dev4"
+__version__ = "0.1.0a1"

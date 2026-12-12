@@ -2,12 +2,14 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The development milestones below describe work toward the first public alpha. They carry no public release dates.
 
-## [Unreleased]
 
-Target **0.1.0-alpha.1** · Current development package **0.0.10.dev4-2**
+## [Unreleased] — 0.1.0-alpha.1
+
+Arch package `hideme-gui-dev 0.1.0a1-1`. See the [release notes](RELEASE_NOTES.md) for testing limits.
 
 ### Added
 
+- Offline simulation, read-only preflight and an opt-in live controller with tray controls, session statistics and same-boot recovery.
 - Prominent testing limitations on the live dashboard, preflight window, tray menu and README.
 
 - GPL-3.0-only licensing for the frontend, with the full licence in the source tree, Python distribution and Arch package.
