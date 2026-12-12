@@ -177,3 +177,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - Added live-only Connect and Disconnect through the existing controller, a separate requested location, busy locks and fixed-text desktop alerts. No privileged changes, tray switching or persistent settings.
 - Added 12 tests covering event ordering, recovery, selection, control locks, simulation and notification delivery. Focused run passed 71 with 33 Qt skips. An adapted PySide2 offscreen copy passed all 104 with fake processes and mocked notification delivery.
 - Full suite (371 expected based on the prior estimate), PySide6, Arch packaging, native desktop messages, hidden PolicyKit prompts and live Quit regression await target testing. VM/firewall checks remain deferred.
+
+## 0.0.9.dev2 target results
+- User reported 14/14 live CachyOS checks passed. The tray showed Connect and Disconnect, tracked the selected country and displayed the requested server correctly. Both actions worked with the dashboard hidden. Authorization appeared normally and conflicting actions were disabled during connection.
+- The connected notification appeared once after routed observation. Disconnect produced a notification. Denying authorization produced a notification and preserved the connection. Clicking a notification restored the dashboard. Disconnect and Quit still worked.
+- Full unit-suite output remains unconfirmed (371 expected). Failure and recovery notifications were not exercised in this checklist. Independent leak and VM/firewall validation remain outstanding.
