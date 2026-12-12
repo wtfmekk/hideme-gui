@@ -1,6 +1,6 @@
 # First public alpha sign-off
 
-**Candidate 0.1.0a1-1 · Native sign-off pending before tagging v0.1.0-alpha.1.** Record the exact candidate commit and package version for each run. Use a normal account and a disposable CachyOS or Arch desktop with a local console. Keep credentials, personal paths and raw output out of public results.
+**Candidate 0.1.0a1-1 · Native candidate checklist passed 10/10 on CachyOS. Publication pending.** Record the exact candidate commit and package version for each run. Use a normal account and a disposable CachyOS or Arch desktop with a local console. Keep credentials, personal paths and raw output out of public results.
 
 ## Evidence so far
 
@@ -8,8 +8,8 @@
 |---|---|---|
 | CachyOS Dev3 at `3349310` | Maintainer reported 426 unit tests, 7 package checks, 37 GUI checks and 12 reinstall checks passed. Resolver checksum and policy rules matched after removal. Only an empty controller lock remained. | Repeat the full lifecycle on the final candidate |
 | CachyOS Dev4 upgrade | Maintainer reported 428 tests passed both directly and during packaging. The external build preserved a clean checkout. All 61 installation checks passed and pacman reported zero altered files. | Confirm removal and clean reinstallation on the final candidate |
-| Dev4 desktop | Maintainer confirmed corrected CLI and GUI preflight wording, dashboard startup, saved settings, normal connection, statistics and Disconnect and Quit. | Repeat on the versioned candidate |
-| Alpha 1 | Three warning tests bring discovery to 431. The earlier 428-test pass predates these changes. | Verify all 431 on CachyOS and check the warning in both windows and the tray |
+| Dev4 desktop | Maintainer confirmed corrected CLI and GUI preflight wording, dashboard startup, saved settings, normal connection, statistics and Disconnect and Quit. | Candidate connection, statistics and quit checks passed |
+| Alpha 1 at `15a6610` | On 12 December 2026 the maintainer reported all ten candidate checks passed on one CachyOS machine. All 431 tests passed, the package built and installed, 61 integrity checks passed and pacman reported zero altered files. Diagnostics showed `0.1.0a1`. The warning was readable, settings persisted, connection and statistics worked, Disconnect and Quit succeeded and the working tree stayed clean. | Candidate removal and clean reinstallation were outside these ten checks. |
 | Network assurance | Local checks and earlier manual observations only | Independent interruption and external traffic tests outstanding |
 
 ## 1. Freeze and test the candidate
