@@ -147,3 +147,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - Added an allowlisted Details preview and explicit local clipboard action in both modes. No privileged or networking changes.
 - Focused development run (presentation, observation gate, session stats and dashboard) passed 53 tests with 13 Qt skips because PySide6 was unavailable. Seven new formatter tests passed. The new clipboard widget test awaits Qt execution.
 - Expected full suite 344 (336 expected in dev2 plus eight). Full suite, package build, desktop clipboard and live target checks pending. Verify copy during idle, authorization and normal connection, preserved counters and recovery access, simulation labels and collapsed layout. VM/firewall testing remains deferred. No new protection guarantee.
+
+## 0.0.8.dev3 target results
+- User reported 10/10 checks passed on CachyOS. The collapsed dashboard stayed unchanged, Details toggled correctly, diagnostics fit without horizontal clipping and copied text matched the preview.
+- Simulation explicitly stated there was no real VPN protection. Live diagnostics reflected disconnected and connected states, authorization and cancellation progress displayed correctly, authorized status checks preserved statistics and Disconnect/recovery remained accessible.
+- The user found no credentials, IP addresses or raw logs in the copied samples. This covers the tested samples only. Full unit-suite output remains unconfirmed (344 expected). Independent leak and VM/firewall checks remain outstanding.
