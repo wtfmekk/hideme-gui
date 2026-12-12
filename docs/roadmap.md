@@ -202,3 +202,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - M-01: qualify routed observations with a switch marker, suppress ordinary success presentation and explain private recovery visibility in idle Details. No journal access from the GUI. Recovery flags are per process. Restart checks for private state still require explicit authorization.
 - M-02: privileged preflight treats empty IPv4 or IPv6 policy-rule inventories as unknown, matching the passive monitor. Empty route lists remain distinct. No changes to network mutation, policy files, guard activation or authorization.
 - Added 14 tests. Seven new regression cases failed against dev3-2 before correction. Focused run passed 181 with 48 Qt skips. Adapted PySide2 offscreen run passed all 229 focused checks. Full discovery ran 404 with 48 skips, two failures and 12 error records in the same socket and temporary-directory cases as the review environment. PySide6, Arch build and live validation pending. VM and packet testing remain deferred.
+
+## 0.0.10.dev1 CachyOS results
+- User reported 12/12 target checks passed, including the full unit suite, installation check, preflight and normal startup. The review environment discovered 404 tests. Target counts and skips were not supplied.
+- Normal connection, green dashboard and tray indicators, statistics continuity through authorized status, session preservation on authorization denial, disconnect, fresh statistics on reconnect, Disconnect and Quit, and preferences across the upgrade all passed.
+- Recovery failure scenarios remain covered by offline regression tests. Independent packet-level and VM/firewall validation remain outstanding.
