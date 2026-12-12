@@ -6,6 +6,7 @@ from pathlib import Path
 FILES = {
     "/usr/lib/hideme-gui/app/hideme_gui/dashboard.py": 0o644,
     "/usr/lib/hideme-gui/app/hideme_gui/tray.py": 0o644,
+    "/usr/lib/hideme-gui/app/hideme_gui/settings.py": 0o644,
     "/usr/lib/hideme-gui/app/hideme_gui/presentation.py": 0o644,
     "/usr/lib/hideme-gui/private/hideme_gui/switch_guard.py": 0o644,
     "/usr/lib/hideme-gui/app/hideme_gui/session_stats.py": 0o644,

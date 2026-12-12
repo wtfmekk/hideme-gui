@@ -26,7 +26,7 @@ def main():
     if "--live" in sys.argv[1:]:
         from .live_ui import build_window
         window = build_window()
-        window.show()
+        window.show_initial()
         return app.exec()
     if "--live-check" in sys.argv[1:]:
         from .live_check_ui import build_window

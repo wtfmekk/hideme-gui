@@ -1,5 +1,6 @@
 """Offscreen tray lifecycle checks without a real desktop or VPN."""
 import unittest
+from tempfile import TemporaryDirectory
 from contextlib import ExitStack
 from unittest.mock import patch
 
@@ -154,6 +155,11 @@ class LiveQuitTests(unittest.TestCase):
 
         stack = ExitStack()
         self.addCleanup(stack.close)
+        root = stack.enter_context(TemporaryDirectory())
+        stack.enter_context(patch.dict("os.environ", {"XDG_CONFIG_HOME": root}))
+        from hideme_gui.settings import Preferences
+        self.prefs = Preferences()
+        stack.enter_context(patch("hideme_gui.settings.Preferences", return_value=self.prefs))
         stack.enter_context(patch("PySide6.QtCore.QProcess", OfflineProcess))
         stack.enter_context(patch.object(WindowTray, "isSystemTrayAvailable", return_value=False))
         stack.enter_context(patch("hideme_gui.live_ui.os.path.isfile", return_value=True))
@@ -314,3 +320,88 @@ class LiveQuitTests(unittest.TestCase):
             self.idle()
             show.assert_not_called()
             self.assertTrue(self.tray.connect_action.isEnabled())
+
+    def test_close_to_tray_preserves_connection(self):
+        with patch.object(WindowTray, "isVisible", return_value=True), \
+                patch.object(WindowTray, "isSystemTrayAvailable", return_value=True):
+            self.assertFalse(self.window.close())
+            self.assertTrue(self.window.isHidden())
+            self.assertTrue(self.tray.watch.isActive())
+            self.question.assert_not_called()
+            self.assertEqual(self.helper.calls, 0)
+            self.request()
+            self.result("stopped")
+            self.qt.quit.assert_called_once_with()
+
+    def test_no_tray_falls_back_to_visible_start_and_normal_close(self):
+        self.prefs.values["start_hidden"] = True
+        self.window.hide()
+        self.window.show_initial()
+        self.assertTrue(self.window.isVisible())
+        self.assertTrue(self.window.close())
+        self.question.assert_called_once()
+
+    def test_skip_prompt_still_requires_disconnect(self):
+        self.prefs.values["confirm"] = False
+        self.request()
+        self.question.assert_not_called()
+        self.assertEqual(self.helper.arguments()[-1], "disconnect")
+        self.helper.complete(126)
+        self.qt.quit.assert_not_called()
+        self.assertTrue(self.window.isVisible())
+
+    def test_skip_prompt_does_not_apply_to_recovery(self):
+        self.prefs.values["confirm"] = False
+        self.monitor.reply = b'{"version":2,"state":"idle","identity":null,"rx":null,"tx":null}'
+        self.monitor.complete()
+        self.request()
+        self.question.assert_called_once()
+
+    def test_notifications_disabled(self):
+        self.tray.notifications = False
+        with patch.object(WindowTray, "isVisible", return_value=True), \
+                patch.object(WindowTray, "supportsMessages", return_value=True), \
+                patch.object(WindowTray, "showMessage") as show:
+            self.idle()
+            show.assert_not_called()
+
+    def test_start_hidden_and_restore(self):
+        self.prefs.values["start_hidden"] = True
+        self.window.hide()
+        with patch.object(WindowTray, "isVisible", return_value=True), \
+                patch.object(WindowTray, "isSystemTrayAvailable", return_value=True):
+            self.window.show_initial()
+            self.assertTrue(self.window.isHidden())
+            self.assertTrue(self.tray.watch.isActive())
+            self.tray.restore()
+            self.assertTrue(self.window.isVisible())
+
+    def test_minimise_respects_preference(self):
+        with patch.object(WindowTray, "isVisible", return_value=True), \
+                patch.object(WindowTray, "isSystemTrayAvailable", return_value=True):
+            self.prefs.values["minimise"] = False
+            self.window.showMinimized()
+            self.app.processEvents()
+            self.assertFalse(self.window.isHidden())
+            self.window.showNormal()
+            self.prefs.values["minimise"] = True
+            self.window.showMinimized()
+            self.app.processEvents()
+            self.assertTrue(self.window.isHidden())
+
+    def test_dialog_save_and_cancel(self):
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QPushButton, QCheckBox, QDialogButtonBox
+        gear = self.window.findChild(QPushButton, "settingsButton")
+        for choice in (QDialogButtonBox.StandardButton.Cancel, QDialogButtonBox.StandardButton.Save):
+            def edit():
+                dialog = self.app.activeModalWidget()
+                for box in dialog.findChildren(QCheckBox):
+                    if box.text() == "Desktop notifications":
+                        box.click()
+                dialog.findChild(QDialogButtonBox).button(choice).click()
+            QTimer.singleShot(0, edit)
+            gear.click()
+            self.assertEqual(self.tray.notifications, choice == QDialogButtonBox.StandardButton.Cancel)
+        self.assertTrue(self.prefs.path.exists())
+        self.assertFalse(self.prefs.values["notifications"])

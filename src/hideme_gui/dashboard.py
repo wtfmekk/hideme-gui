@@ -36,6 +36,7 @@ QPushButton:disabled { color: #86919e; background: #20262e; border-color: #252c3
 QPushButton[primary="true"] { font-weight: 600; background: #253b4a; border-color: #426579; }
 QPushButton[primary="true"]:hover { background: #304d60; }
 QPushButton[primary="true"]:disabled { background: #222c35; color: #86919e; border-color: #303b49; }
+QPushButton#settingsButton { padding: 2px; min-height: 24px; min-width: 24px; font-size: 17px; }
 QPushButton#detailsToggle { padding: 4px 9px; min-height: 20px; font-size: 11px; }
 QLineEdit, QComboBox { background: #1b222c; border: 1px solid #303b49; border-radius: 6px; padding: 6px 9px; selection-background-color: #375b72; }
 QComboBox QAbstractItemView { background: #1b222c; selection-background-color: #375b72; color: #e6edf5; }
@@ -339,6 +340,12 @@ class Dashboard:
         self.details_toggle.setObjectName("detailsToggle")
         self.details_toggle.setCheckable(True)
         header.addWidget(self.details_toggle)
+        if live:
+            self.settings_button = QPushButton("⚙")
+            self.settings_button.setObjectName("settingsButton")
+            self.settings_button.setAccessibleName("Settings")
+            self.settings_button.setToolTip("Settings")
+            header.addWidget(self.settings_button)
         layout.addLayout(header)
         layout.addWidget(divider())
         # Keep the simulation banner; live mode uses the pinned footer.

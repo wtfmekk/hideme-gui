@@ -37,3 +37,14 @@ The title-bar X still allows closing the GUI without disconnecting after confirm
 In live mode select a location in the dashboard, then use Connect to that country from the tray, even with the window hidden. Filtering out the selection disables Connect. The requested country appears separately after a healthy routed observation with a known request. It does not verify the exit location. Selecting another country while connected never enables switching from the tray. Disconnect is available for healthy routed sessions and keeps the app running. Use the dashboard for cancellation or recovery. Busy operations lock both actions and Quit. Existing administrator authorization still applies.
 
 Live desktop notifications use fixed text without server names, addresses, counters or raw errors. Desktop notification history or lock screens may show VPN activity. A successful connection request needs a fresh routed observation before a connected alert. Ordinary confirmed disconnect, failure, denial and entry into recovery can also notify. Repeated observations, routine status success, clean cancellation, startup connections, successful Quit and simulation are silent. Delivery and click-to-restore depend on desktop support. The dashboard remains available if notifications are suppressed.
+
+## 0.0.9.dev3 live settings
+Open the cog next to Details. Save applies changes and Cancel discards edits. The default simulation and live-check windows do not manage live preferences.
+
+- Minimise to tray and Close to tray default on. With a working tray, X hides the live dashboard and leaves the connection running. Use tray Quit to disconnect and exit. With Close to tray off or no tray, X uses the previous GUI-only close warning. A busy operation still blocks closing.
+- Start minimised in the tray and Launch on login default off. Start minimised applies on next live launch. If no tray is detected the window opens visibly. Launch on login explicitly creates a per-user XDG entry for the installed /usr/bin/hideme-gui --live. It never requests a VPN connection.
+- Desktop notifications default on. Disabling them suppresses all live alerts including recovery. The dashboard and tray still show warnings.
+- Remember selected server defaults on. Only the last valid selection is retained. Disabling and saving clears it. A filtered-out selection cannot become a new target.
+- Confirm disconnect on Quit defaults on. Turning it off skips the question only for healthy routed connections. Authorization, successful cleanup and recovery safeguards still apply.
+
+Settings use $XDG_CONFIG_HOME/hideme-gui/settings.json (normally ~/.config/hideme-gui/settings.json). The separate autostart/hideme-gui-live.desktop entry determines login state. Modified or unrelated entries at this path are left alone. Disable Launch on login before uninstalling to remove the entry. No passwords, tokens, session history or diagnostic reports are stored in preferences.

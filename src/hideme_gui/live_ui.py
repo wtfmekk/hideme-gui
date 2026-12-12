@@ -49,17 +49,44 @@ class ObservationGate:
 
 
 def build_window():
-    from PySide6.QtCore import QProcess, QTimer
+    from PySide6.QtCore import QEvent, QProcess, QTimer
     from PySide6.QtWidgets import QWidget, QPushButton, QMessageBox
     from .dashboard import Dashboard, label
 
+    from .settings import Preferences, edit_settings
+
+    prefs = Preferences()
+
     class Window(QWidget):
         quit_pending = False
-        disconnect_confirmed = False
+        quitting = False
+
+        def show_initial(self):
+            if not prefs.values["start_hidden"] or not view.tray.hide_window():
+                self.show()
+
+        def changeEvent(self, event):
+            super().changeEvent(event)
+            if event.type() == QEvent.Type.WindowStateChange and self.isMinimized():
+                QTimer.singleShot(0, self.minimise_if_needed)
+
+        def minimise_if_needed(self):
+            if self.isMinimized() and self.isVisible() and prefs.values["minimise"]:
+                view.tray.hide_window()
+
+        def finish_close(self):
+            self.quitting = True
+            try:
+                return self.close()
+            finally:
+                self.quitting = False
 
         def tray_close(self):
             if busy[0] or (observed[0] == "idle" and not recovery[0]):
-                return self.close()
+                return self.finish_close()
+            if not prefs.values["confirm"] and observed[0] == "routes" and not recovery[0]:
+                start(["disconnect"], quit_after=True)
+                return False
             answer = QMessageBox.question(self, "Disconnect and quit?",
                 "Disconnect the managed VPN and quit? Administrator authorization "
                 "may be required. The app will stay open if disconnect fails.",
@@ -74,7 +101,10 @@ def build_window():
                 event.ignore()
                 action.setText("Operation in progress; wait for its result before closing.")
                 return
-            if not self.disconnect_confirmed and (observed[0] != "idle" or recovery[0]):
+            if not self.quitting and prefs.values["close"] and view.tray.hide_window():
+                event.ignore()
+                return
+            if not self.quitting and (observed[0] != "idle" or recovery[0]):
                 answer = QMessageBox.question(self, "Close live controller?",
                     "Close the GUI without disconnecting? A VPN connection or recovery issue may remain. "
                     "Use hideme-gui-live disconnect to stop it later.")
@@ -90,9 +120,12 @@ def build_window():
 
     window = Window()
     window.setWindowTitle("hide.me GUI — Experimental live")
-    view = Dashboard(window, SERVERS, live=True, default_index=len(SERVERS) - 1)
+    index = next((i for i, (_, host) in enumerate(SERVERS)
+                  if host == prefs.values.get("server")), len(SERVERS) - 1)
+    view = Dashboard(window, SERVERS, live=True, default_index=index)
     view.enable_tray(window)
     view.tray.request_close = window.tray_close
+    view.tray.notifications = prefs.values["notifications"]
     status, action, servers = view.status, view.action, view.servers
     status.setText(live_subtitle("unknown", False, False, None))
     action.setText("No authorized operation yet.")
@@ -179,6 +212,7 @@ def build_window():
         view.primary(connect, not controls.disconnect_primary)
         view.primary(disconnect, controls.disconnect_primary)
         servers.setEnabled(controls.servers_enabled)
+        view.settings_button.setEnabled(not busy[0])
         inspect.setEnabled(controls.details_enabled)
         recover_button.setEnabled(controls.details_enabled)
 
@@ -245,13 +279,9 @@ def build_window():
         window.quit_pending = False
         busy[0] = False
         if quitting and code in ("stopped", "stopped_dns_verified"):
-            window.disconnect_confirmed = True
-            try:
-                if window.close():
-                    view.tray.finish_quit()
-                    return
-            finally:
-                window.disconnect_confirmed = False
+            if window.finish_close():
+                view.tray.finish_quit()
+                return
         if quitting:
             view.tray.restore()
         observation.reset()
@@ -396,7 +426,19 @@ def build_window():
 
     view.tray.connect_action.triggered.connect(tray_connect)
     view.tray.disconnect_action.triggered.connect(tray_disconnect)
-    servers.currentIndexChanged.connect(lambda _index: buttons())
+    def settings():
+        edit_settings(window, prefs, servers.currentData())
+        view.tray.notifications = prefs.values["notifications"]
+
+    def selection_changed(_index):
+        buttons()
+        try:
+            prefs.select(servers.currentData())
+        except OSError:
+            action.setText("Could not remember the selected server. Check configuration permissions.")
+
+    view.settings_button.clicked.connect(settings)
+    servers.currentIndexChanged.connect(selection_changed)
     connect.clicked.connect(connect_or_switch)
     cancel.clicked.connect(request_cancel)
     disconnect.clicked.connect(lambda: start(["disconnect"]))

@@ -40,6 +40,7 @@ class WindowTray(QSystemTrayIcon):
         self.window = window
         self.request_close = window.close
         self.live = live
+        self.notifications = True
         self.colors = dict(colors, simulation="#be9cff")
         self.last_status = None
         self.busy = False
@@ -88,7 +89,8 @@ class WindowTray(QSystemTrayIcon):
             self.quit_action.setEnabled(not busy)
 
     def notify(self, event):
-        if not self.live or event not in NOTICES or not self.isVisible() or not self.supportsMessages():
+        if (not self.live or not self.notifications or event not in NOTICES
+                or not self.isVisible() or not self.supportsMessages()):
             return
         icon = (self.MessageIcon.Information if event in ("connected", "disconnected")
                 else self.MessageIcon.Warning)
@@ -119,6 +121,8 @@ class WindowTray(QSystemTrayIcon):
                 and QApplication.activeModalWidget() is None):
             self.window.hide()
             self.watch.start()
+            return True
+        return False
 
     def check_host(self):
         if not self.isSystemTrayAvailable():

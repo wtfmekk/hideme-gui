@@ -182,3 +182,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - User reported 14/14 live CachyOS checks passed. The tray showed Connect and Disconnect, tracked the selected country and displayed the requested server correctly. Both actions worked with the dashboard hidden. Authorization appeared normally and conflicting actions were disabled during connection.
 - The connected notification appeared once after routed observation. Disconnect produced a notification. Denying authorization produced a notification and preserved the connection. Clicking a notification restored the dashboard. Disconnect and Quit still worked.
 - Full unit-suite output remains unconfirmed (371 expected). Failure and recovery notifications were not exercised in this checklist. Independent leak and VM/firewall validation remain outstanding.
+
+## 0.0.9.dev3 live preferences
+- Added the live settings cog, per-user window and notification preferences, opt-in login launch, server recall and optional healthy-session Quit confirmation. No auto-connect or privileged changes.
+- Added 16 tests plus installation manifest assertions. Focused run passed 79 with 41 Qt skips. Adapted PySide2 offscreen run passed 120 using simulated processes, isolated settings directories and mock tray availability. Inspected offscreen header and settings layout.
+- Full suite (387 expected from the prior estimate), Arch package, PySide6 desktop tray, login session and real authorization behaviour await target checks. Independent leak and VM/firewall testing remain deferred.

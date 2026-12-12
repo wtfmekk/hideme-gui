@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hideme-gui"
-version = "0.0.9.dev2"
+version = "0.0.9.dev3"
 description = "Unofficial Linux desktop frontend for hide.me"
 requires-python = ">=3.10"
 dependencies = ["PySide6>=6.6,<7"]
