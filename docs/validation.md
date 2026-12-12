@@ -12,6 +12,8 @@
 
 ## 1. Freeze and test the candidate
 
+Use the external build directory in [installation](installation.md). Verify the source tree is still clean after packaging. In-tree makepkg cleanup can delete tracked Python sources.
+
 Verify `GPL-3.0-only` in the project and package metadata. Confirm permission to license all contributions and provide the corresponding source for distributed binaries. Keep hide-client separately installed. Align packaging, runtime and documentation versions. Verify that successful preflight describes a read-only check in both the CLI and GUI.
 
 ```sh

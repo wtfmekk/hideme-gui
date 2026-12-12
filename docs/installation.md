@@ -43,11 +43,16 @@ git ls-files packaging src/hideme_gui
 
 Read the executable build recipe and its inputs before invoking makepkg. Review the launchers in `packaging/bin/`, the helpers and actions in `packaging/polkit/`, the service in `packaging/systemd/` and the Python modules installed into the private tree. The current recipe archives committed HEAD. Uncommitted code edits will not enter that archive, but the working-copy PKGBUILD itself executes. Resolve unexpected changes first.
 
+> **Protect the checkout.** This repository tracks Python code under `src/`. With the default in-tree build directory, `makepkg -C` (`--cleanbuild`) can erase that code before the recipe runs. Avoid cleanup flags in this checkout. Use a dedicated external build directory as shown below. A successful package build can mask missing local files because the recipe reads committed HEAD.
+
+If tests report a missing `hideme_gui` module, inspect `git status --short`. If cleanup deleted files, check for uncommitted work in editor history or snapshots before restoring missing tracked files from the Git index. Do not commit the deletions.
+
 Run the tests and build as your normal user. Local Unix sockets and PySide6 must be available for full coverage. Check skips as well as failures.
 
 ```sh
 PYTHONPATH=src python -m unittest discover -s tests -v
-makepkg -s
+mkdir -p "$HOME/.cache/hideme-gui-makepkg"
+env BUILDDIR="$HOME/.cache/hideme-gui-makepkg" makepkg -s
 makepkg --packagelist
 ```
 
@@ -68,7 +73,7 @@ Compare the contents with the layout below. If the package name, version or file
 sudo pacman -U ./hideme-gui-dev-0.0.10.dev4-1-any.pkg.tar.zst
 ```
 
-Alternatively, after reviewing the source and recipe, `makepkg -si` builds and asks pacman to install in one flow. Use one installation route. The separate build and install steps above give you an archive inspection point.
+Alternatively, after reviewing the source and recipe, `env BUILDDIR="$HOME/.cache/hideme-gui-makepkg" makepkg -si` builds and asks pacman to install in one flow. Use one installation route. The separate build and install steps above give you an archive inspection point.
 
 ## 3. Check what was installed
 
