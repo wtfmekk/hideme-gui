@@ -162,3 +162,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - User reported 10/12 dev1 checks passed. Tray Quit did nothing in both connected and disconnected live states. Native cause unconfirmed.
 - Keep an explicit non-special Quit action, close the menu and defer the window close request. Retain busy and confirmation checks. Only after acceptance hide the icon and explicitly quit Qt.
 - Three additional tests (355 expected overall). Focused run passed 67 with 21 Qt skips. Separate adapted PySide2 offscreen copy passed 88 and a real event loop exited after a rejected then accepted close with automatic last-window quit disabled. PySide6 desktop retest pending, including hidden and visible windows, declined confirmation and idle exit.
+
+## 0.0.9.dev1-3 disconnect on tray Quit
+- User reported all five dev1-2 Quit checks passed. The previous confirmation closed only the GUI, leaving the managed VPN connected.
+- Tray Quit now offers authorized disconnect before exit for non-idle or recovery states. Only explicit successful disconnect results allow automatic exit. No backend changes. Title-bar close remains a separate GUI-only choice.
+- Four additional offline controller tests cover success, busy protection, refusal, denial, retry and recovery. Focused run passed 67 with 25 Qt skips. Adapted PySide2 offscreen run passed 92 using simulated processes. Full suite (359 expected), PySide6 and real target disconnect validation pending.

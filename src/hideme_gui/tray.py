@@ -29,6 +29,7 @@ class WindowTray(QSystemTrayIcon):
     def __init__(self, window, live, colors):
         super().__init__(window)
         self.window = window
+        self.request_close = window.close
         self.live = live
         self.colors = dict(colors, simulation="#be9cff")
         self.last_status = None
@@ -108,8 +109,11 @@ class WindowTray(QSystemTrayIcon):
             return
         self.restore()
         # The controller owns busy checks, confirmation and watcher shutdown.
-        if not self.window.close():
+        if not self.request_close():
             self.quit_action.setEnabled(True)
             return
+        self.finish_quit()
+
+    def finish_quit(self):
         self.hide()
         QApplication.quit()

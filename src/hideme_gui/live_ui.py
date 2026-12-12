@@ -54,14 +54,29 @@ def build_window():
     from .dashboard import Dashboard, label
 
     class Window(QWidget):
+        quit_pending = False
+        disconnect_confirmed = False
+
+        def tray_close(self):
+            if busy[0] or (observed[0] == "idle" and not recovery[0]):
+                return self.close()
+            answer = QMessageBox.question(self, "Disconnect and quit?",
+                "Disconnect the managed VPN and quit? Administrator authorization "
+                "may be required. The app will stay open if disconnect fails.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No)
+            if answer == QMessageBox.StandardButton.Yes:
+                start(["disconnect"], quit_after=True)
+            return False
+
         def closeEvent(self, event):
             if busy[0]:
                 event.ignore()
                 action.setText("Operation in progress; wait for its result before closing.")
                 return
-            if observed[0] != "idle" or recovery[0]:
+            if not self.disconnect_confirmed and (observed[0] != "idle" or recovery[0]):
                 answer = QMessageBox.question(self, "Close live controller?",
-                    "A VPN connection or recovery issue may remain. Close anyway? "
+                    "Close the GUI without disconnecting? A VPN connection or recovery issue may remain. "
                     "Use hideme-gui-live disconnect to stop it later.")
                 if answer != QMessageBox.StandardButton.Yes:
                     event.ignore()
@@ -77,6 +92,7 @@ def build_window():
     window.setWindowTitle("hide.me GUI — Experimental live")
     view = Dashboard(window, SERVERS, live=True, default_index=len(SERVERS) - 1)
     view.enable_tray(window)
+    view.tray.request_close = window.tray_close
     status, action, servers = view.status, view.action, view.servers
     status.setText(live_subtitle("unknown", False, False, None))
     action.setText("No authorized operation yet.")
@@ -216,7 +232,19 @@ def build_window():
         if code == "denied" and observation.started:
             code = "unavailable"
         preserve = observation.preserve_result(operation[0], code, observed[0], recovery[0])
+        quitting = window.quit_pending and operation[0] == "disconnect"
+        window.quit_pending = False
         busy[0] = False
+        if quitting and code in ("stopped", "stopped_dns_verified"):
+            window.disconnect_confirmed = True
+            try:
+                if window.close():
+                    view.tray.finish_quit()
+                    return
+            finally:
+                window.disconnect_confirmed = False
+        if quitting:
+            view.tray.restore()
         observation.reset()
         last_result[0] = code
         message = MESSAGES[code]
@@ -255,12 +283,13 @@ def build_window():
         buttons()
         poll()
 
-    def start(args):
+    def start(args, *, quit_after=False):
         if busy[0] or process.state() != QProcess.ProcessState.NotRunning:
             return
         if not os.path.isfile(COMMAND[1]):
             update("unavailable")
             return
+        window.quit_pending = quit_after
         latest_stage[0] = None
         operation[0] = args[0]
         requested_name[0] = servers.currentText() if args[0] in ("connect", "switch") else None

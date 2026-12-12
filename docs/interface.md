@@ -29,4 +29,6 @@ Live and simulation dashboards register a power icon if Qt detects a tray at sta
 
 Use Show window or Hide window from the tray menu. Primary click toggles visibility on desktops that forward it. Hiding keeps the session and monitoring running. If Qt reports tray loss while hidden, the window returns on the next two-second check. Without a detected tray, use normal window controls. Restart the GUI if the tray only becomes available later.
 
-Quit brings the window forward and requests a normal close. An active operation can block closing and live warnings still require confirmation. Quitting the GUI does not disconnect the VPN. The title-bar close button retains its existing behaviour. No tray connection controls, notifications or stored preferences yet.
+Tray Quit brings the window forward. Simulation and idle live sessions without a recovery flag close directly. Otherwise live mode asks whether to disconnect and quit, defaulting to No. Yes requests the existing authorized Disconnect / recovery action. The app waits for a stopped or stopped_dns_verified result from that request. Both indicate backend shutdown and known route cleanup. Only the latter confirms a DNS baseline match. Authorization denial, failed cleanup and uncertain results keep the GUI open. Busy operations block closing.
+
+The title-bar X still allows closing the GUI without disconnecting after confirmation. Hide window leaves the session running. No separate tray Connect button, notifications or stored preferences yet.
