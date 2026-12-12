@@ -212,3 +212,7 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - M-03: extended ownership, type and permission checks to all 60 expected package files including all 24 app and 10 private modules. Added a staged package comparison and regression tests. File contents remain outside the metadata check.
 - M-04: token refresh shares the nonblocking controller lock through replacement. It also requires an inactive dedicated service, no pending recovery, DNS or guard records, and a clean protected development backend. No automatic token renewal, live network tests or service changes.
 - Added 10 tests and made the unsafe-parent token fixture explicitly set its own permissions. The unprivileged package staging dry run matched all 60 files. Focused tests passed 139/139. The separate adapted PySide2 run passed 337/337. Full discovery ran 414 with 48 Qt skips, one failure and 12 error records from the environment's Unix socket restrictions. Native Arch build and CachyOS verification pending.
+
+## 0.0.10.dev2 CachyOS results
+- User reported 11/11 checks passed, including all 414 tests, package build, all 60 installed file checks, pacman verification, preflight, startup, preserved settings, normal connection, authorized status, tray controls and Disconnect and Quit.
+- Contention and token replacement were tested offline. This checklist did not require live token renewal or independent leak testing.
