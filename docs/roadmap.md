@@ -152,3 +152,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - User reported 10/10 checks passed on CachyOS. The collapsed dashboard stayed unchanged, Details toggled correctly, diagnostics fit without horizontal clipping and copied text matched the preview.
 - Simulation explicitly stated there was no real VPN protection. Live diagnostics reflected disconnected and connected states, authorization and cancellation progress displayed correctly, authorized status checks preserved statistics and Disconnect/recovery remained accessible.
 - The user found no credentials, IP addresses or raw logs in the copied samples. This covers the tested samples only. Full unit-suite output remains unconfirmed (344 expected). Independent leak and VM/firewall checks remain outstanding.
+
+## 0.0.9.dev1 system tray
+- Added state indicator, Show/Hide and normal guarded Quit for simulation and live dashboards. Included the unprivileged tray module in packaging and installation checks. No backend changes.
+- Eight new tests (three state mappings and five Qt lifecycle checks), plus manifest coverage. Expected full suite 352 based on the prior 344 estimate.
+- Focused run passed 67 with 18 Qt skips because PySide6 was unavailable. A separate offscreen PySide2 compatibility copy passed 85 with an adapter for the older signal blocker API. Full PySide6 suite, Arch build, desktop tray behaviour and live checks await CachyOS validation. VM/firewall validation remains deferred.

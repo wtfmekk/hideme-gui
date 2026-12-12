@@ -347,6 +347,7 @@ class Dashboard:
             self.mode_banner = label("SIMULATION  •  No real VPN protection", "muted", True)
             self.mode_banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(self.mode_banner)
+        self.tray = None
         self.power = PowerMark()
         layout.addWidget(self.power, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.title = label("Status unknown" if live else "Disconnected", "heroTitle")
@@ -438,10 +439,16 @@ class Dashboard:
         self.details.setVisible(checked)
         self.details_toggle.setText("Details ▴" if checked else "Details ▾")
 
+    def enable_tray(self, window):
+        from .tray import WindowTray
+        self.tray = WindowTray(window, self.live, COLORS)
+
     def set_hero(self, title, tone):
         self.title.setText(title)
         self.title.setStyleSheet("color: " + COLORS.get(tone, COLORS["warning"]) + ";")
         self.power.set_tone(tone)
+        if self.tray is not None:
+            self.tray.update_status(title, tone)
 
     def set_reading(self, reading):
         for key, value in (

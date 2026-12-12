@@ -40,6 +40,7 @@ def main():
     window.setWindowTitle("hide.me GUI — Development")
     from .dashboard import Dashboard
     view = Dashboard(window, FREE_SERVERS, live=False)
+    view.enable_tray(window)
     status, detail, servers = view.status, view.action, view.servers
     view.details_layout.addWidget(QLabel("Simulation scenario"))
     scenarios = QComboBox()

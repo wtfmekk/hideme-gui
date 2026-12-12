@@ -23,3 +23,10 @@ The live mode banner above the power icon is removed; the experimental/unverifie
 Expand Details to review the plain-text summary. Copy diagnostics writes that preview to the desktop clipboard only on click. Clipboard managers may retain it. Review the requested country before sharing. The app stores no diagnostic history and sends nothing. Copying requires no authorization or new observation. Authorized status and recovery controls remain separate.
 
 The live preview shows a local observation, recovery flag, requested country only for healthy routed observations with an established request, active operation and advisory progress, cancellation pending or uncertain, and the previous controller result. A previous result may be stale. Neither route samples nor a requested country verify protection or exit location. Simulation reports only the app version, offline mode, simulated stage and warning.
+
+## 0.0.9.dev1 system tray
+Live and simulation dashboards register a power icon if Qt detects a tray at startup. The separate live-check window is unchanged. Live colours follow the dashboard (grey idle, blue pending, green routed, amber warning). A read-only authorization prompt can retain the observed colour. Green does not verify traffic protection. Simulation always uses purple and labels its simulated stage in the menu and tooltip.
+
+Use Show window or Hide window from the tray menu. Primary click toggles visibility on desktops that forward it. Hiding keeps the session and monitoring running. If Qt reports tray loss while hidden, the window returns on the next two-second check. Without a detected tray, use normal window controls. Restart the GUI if the tray only becomes available later.
+
+Quit brings the window forward and requests a normal close. An active operation can block closing and live warnings still require confirmation. Quitting the GUI does not disconnect the VPN. The title-bar close button retains its existing behaviour. No tray connection controls, notifications or stored preferences yet.

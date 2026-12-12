@@ -76,6 +76,7 @@ def build_window():
     window = Window()
     window.setWindowTitle("hide.me GUI — Experimental live")
     view = Dashboard(window, SERVERS, live=True, default_index=len(SERVERS) - 1)
+    view.enable_tray(window)
     status, action, servers = view.status, view.action, view.servers
     status.setText(live_subtitle("unknown", False, False, None))
     action.setText("No authorized operation yet.")

@@ -138,3 +138,29 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertIn("Simulated state: Connected", report)
         self.assertIn("No real VPN protection", report)
         self.assertNotIn("Backend reports", report)
+
+
+class TrayStatusTests(unittest.TestCase):
+    def test_live_tracks_observation_and_recovery(self):
+        from hideme_gui.presentation import tray_status
+        for state, recovery, paused, expected in (
+            ("idle", False, False, "idle"), ("routes", False, False, "connected"),
+            ("routes", True, False, "warning"), ("routes", False, True, "pending"),
+            ("unknown", False, False, "warning"),
+        ):
+            text, tone = tray_status(True, *live_hero(state, recovery, paused, "connect"))
+            self.assertEqual(tone, expected)
+            self.assertIn("Protection unverified", text)
+
+    def test_simulation_never_uses_live_green(self):
+        from hideme_gui.presentation import tray_status
+        text, tone = tray_status(False, "Connected", "connected")
+        self.assertEqual(tone, "simulation")
+        self.assertIn("Simulation", text)
+        self.assertIn("No VPN protection", text)
+
+    def test_unrecognized_tone_falls_back_to_warning(self):
+        from hideme_gui.presentation import tray_status
+        text, tone = tray_status(True, "VPN connected", "unexpected")
+        self.assertEqual(tone, "warning")
+        self.assertNotIn("connected", text)

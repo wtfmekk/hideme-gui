@@ -83,6 +83,8 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(FILES["/usr/lib/hideme-gui/status-helper"], 0o755)
         self.assertEqual(FILES["/usr/lib/hideme-gui/private/hideme_gui/backend.py"], 0o644)
         pkg = (ROOT / "PKGBUILD").read_text()
+        self.assertEqual(FILES["/usr/lib/hideme-gui/app/hideme_gui/tray.py"], 0o644)
+        self.assertIn("tray.py", pkg.split("for module in ", 1)[1].split("; do", 1)[0].split())
         self.assertIn('source=()', pkg)
         self.assertIn('unittest discover', pkg)
         self.assertIn('git -C "$startdir" archive', pkg)

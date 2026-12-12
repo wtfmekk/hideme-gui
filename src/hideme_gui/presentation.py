@@ -82,7 +82,7 @@ def diagnostics(*, live, state=None, operation=None, stage=None, result=None,
                 recovery=False, paused=False, requested=None, cancelling=False,
                 uncertain=False):
     """Build the entire clipboard preview from fixed vocabulary only."""
-    header = "hideme-gui 0.0.8.dev3"
+    header = "hideme-gui 0.0.9.dev1"
     if not live:
         from .workflow import Stage
         simulated = state.value if isinstance(state, Stage) else "Unknown"
@@ -113,3 +113,12 @@ def diagnostics(*, live, state=None, operation=None, stage=None, result=None,
     lines.append("Last result: " + ("None" if result is None else MESSAGES.get(result, "Unknown")))
     lines.append("Traffic and leak protection unverified.")
     return "\n".join(lines)
+
+
+def tray_status(live, title, tone):
+    """Mirror the dashboard observation, keeping offline results distinct."""
+    if not live:
+        return "Simulation · " + title + " · No VPN protection", "simulation"
+    if tone not in ("connected", "pending", "idle", "warning"):
+        title, tone = "Status unknown", "warning"
+    return "Experimental live · " + title + " · Protection unverified", tone
