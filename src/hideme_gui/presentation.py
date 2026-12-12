@@ -84,7 +84,7 @@ def diagnostics(*, live, state=None, operation=None, stage=None, result=None,
                 recovery=False, paused=False, requested=None, cancelling=False,
                 uncertain=False):
     """Build the entire clipboard preview from fixed vocabulary only."""
-    header = "hideme-gui 0.0.10.dev1"
+    header = "hideme-gui 0.0.10.dev2"
     if not live:
         from .workflow import Stage
         simulated = state.value if isinstance(state, Stage) else "Unknown"

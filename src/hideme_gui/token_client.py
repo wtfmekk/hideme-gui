@@ -14,8 +14,8 @@ MESSAGES = {
     "rejected": "Server rejected renewal (HTTP 401); existing token preserved.",
     "timeout": "Token renewal timed out; existing token preserved.",
     "failed": "Token operation failed; inspect configuration without sharing secrets.",
-    "busy": "Another token renewal is in progress.",
-    "service_not_idle": "Backend is not idle; no renewal attempted.",
+    "busy": "A live VPN operation or token refresh is in progress.",
+    "service_not_idle": "Idle state or cleanup not confirmed. No renewal attempted.",
     "service_unavailable": "Protected backend unavailable; no renewal attempted.",
     "changed": "Token changed concurrently; replacement aborted.",
 }

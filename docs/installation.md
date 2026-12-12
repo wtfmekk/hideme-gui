@@ -1,6 +1,6 @@
 # Arch/CachyOS development installation
 
-Version 0.0.6.dev1. This is a local test package, not an AUR release or production VPN. It does not connect or disconnect any VPN.
+This experimental local package defaults to simulation. The installed live GUI and CLI can change networking after authorization. Disconnect and quit before upgrading. Finish any token refresh before replacing helpers.
 
 ## Build and inspect
 
@@ -22,7 +22,9 @@ hideme-gui-check
 pacman -Qkk hideme-gui-dev
 ```
 
-Expect all helper path checks to return OK. The installed GUI is available as hideme-gui or in the application launcher, and remains in mock mode.
+The package step compares the staged file set, types and modes against the explicit manifest. Missing, additional, symlinked or incorrectly permissioned files fail staging. The installed hideme-gui-check checks all 60 expected paths including 24 app modules, 10 private modules, launchers, policies, the service, desktop entry and documentation. It checks parents, ownership, file type and permissions. It does not verify contents, detect extra files on the host or prove authorization behaviour. A local pacman exclusion of packaged documentation will also report missing files.
+
+Expect every listed path to return OK. The desktop launcher opens simulation. Use hideme-gui --live for the installed live controller.
 
 ## Live read-only status and authorization
 

@@ -1,7 +1,6 @@
 """Privileged token readiness and explicit renewal, never tunnel control."""
 import base64
 import binascii
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -11,7 +10,7 @@ import sys
 import tempfile
 
 from .backend import BackendError, DEFAULT_SOCKET, read_state
-from .privileged import check_socket, authorized_invocation
+from .privileged import check_socket, authorized_invocation, operation_lock, LOCK_DIR
 
 TOKEN_PATH = Path("/etc/hide.me/accessToken.txt")
 CLI = "/usr/bin/hide.me"
@@ -124,30 +123,52 @@ def _renew_file(old, path, owner=0, check_parents=True):
         return "renewed"
 
 
-def renew():
-    """Only renew an existing token while the protected backend reports clean."""
-    try:
-        check_socket(DEFAULT_SOCKET)
-        lock_path = Path(DEFAULT_SOCKET).parent / "token-renew.lock"
-        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, 0o600)
+# Keep the token helper independent of the live networking implementation.
+PENDING = (LOCK_DIR / "recovery.json", LOCK_DIR / "dns-baseline",
+           Path("/run/hideme-gui-switch-guard"))
+
+
+def live_idle():
+    """Only an explicitly loaded, inactive unit and absent journals allow renewal."""
+    result = subprocess.run(
+        ("/usr/bin/systemctl", "--no-ask-password", "show",
+         "--property=LoadState,ActiveState,SubState,MainPID", "hideme-gui-live.service"),
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        cwd="/", env={"PATH": "/usr/bin", "LANG": "C", "LC_ALL": "C"},
+        timeout=5, check=False)
+    if result.returncode:
+        raise OSError("Unit status unavailable")
+    fields = result.stdout.splitlines()
+    if len(fields) != 4 or set(fields) != {
+            b"LoadState=loaded", b"ActiveState=inactive", b"SubState=dead", b"MainPID=0"}:
+        return False
+    for path in PENDING:
         try:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600:
-                return "unsafe"
+            path.lstat()
+        except FileNotFoundError:
+            continue
+        return False
+    return True
+
+
+def renew():
+    """Serialize with live operations through staging and token replacement."""
+    try:
+        with operation_lock():
             try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                return "busy"
-            if read_state(DEFAULT_SOCKET).code != "clean":
-                return "service_not_idle"
+                if not live_idle():
+                    return "service_not_idle"
+                check_socket(DEFAULT_SOCKET)
+                if read_state(DEFAULT_SOCKET).code != "clean":
+                    return "service_not_idle"
+            except (BackendError, OSError, subprocess.SubprocessError):
+                return "service_unavailable"
             old = read_token()
             return _renew_file(old, TOKEN_PATH)
-        finally:
-            os.close(fd)
+    except BlockingIOError:
+        return "busy"
     except TokenProblem as exc:
         return exc.code
-    except BackendError:
-        return "service_unavailable"
     except OSError:
         return "failed"
 

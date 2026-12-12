@@ -22,7 +22,7 @@ Use the upstream client's existing access-token file at /etc/hide.me/accessToken
 
 ## Separate token renewal action
 
-The token helper is separately authorized, accepts only check or refresh, uses the same isolated root-owned private module path and never forwards arbitrary configuration. It uses the official installed CLI for TLS and pinning, a private staged copy of the existing token, and atomic replacement on confirmed renewal. It never uses username/password or invents tokens. See [tokens](tokens.md). No live tunnel operations are enabled; concurrent external root operations are outside the helper's lock. Upstream logging and server acceptance remain to be verified.
+The token helper is separately authorized, accepts only check or refresh, uses the same isolated root-owned private module path and never forwards arbitrary configuration. It uses the official installed CLI for TLS and pinning, a private staged copy of the existing token, and atomic replacement on confirmed renewal. It never uses username/password or invents tokens. See [tokens](tokens.md). Explicit refresh requires a stopped live unit, no pending recovery records and a clean development backend. It shares the controller lock with live operations. External root tools are outside the lock. Upstream logging and server acceptance remain to be verified.
 
 ## Offline connection controller
 
@@ -34,7 +34,7 @@ A separate fixed-path PolicyKit action uses the same isolated launcher and activ
 
 ## Experimental live control (0.0.6.dev3)
 
-The dedicated live helper is installed root-owned, isolated and separately authorized for active local administrators. It accepts only fixed status/disconnect and connect with an allowlisted free-server ID. It never accepts arbitrary systemd units, socket paths, URLs, configuration, credentials or shell commands. The dedicated systemd service has Restart=no and no boot enablement, a private runtime directory and no raw upstream logging to the journal. This is an experimental review boundary, not an independent security audit. The lock excludes only other cooperating live-helper calls; other root tools can race. Forced shutdown or external route changes may leave residue. GUI state is a snapshot, not continuous monitoring. No automatic leak checks or telemetry.
+The dedicated live helper is installed root-owned, isolated and separately authorized for active local administrators. It accepts only fixed status/disconnect and connect with an allowlisted free-server ID. It never accepts arbitrary systemd units, socket paths, URLs, configuration, credentials or shell commands. The dedicated systemd service has Restart=no and no boot enablement, a private runtime directory and no raw upstream logging to the journal. This is an experimental review boundary, not an independent security audit. The lock excludes cooperating live-helper calls and explicit token refresh; other root tools can race. Forced shutdown or external route changes may leave residue. GUI state is a snapshot, not continuous monitoring. No automatic leak checks or telemetry.
 
 ## Dev4 local observations
 

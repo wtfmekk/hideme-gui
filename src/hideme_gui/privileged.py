@@ -1,4 +1,6 @@
-"""Experimental root-side status operation. No mutation or arbitrary input."""
+"""Read-only status entry point and shared checks for privileged helpers."""
+from contextlib import contextmanager
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -13,6 +15,28 @@ ERRORS = {
     ErrorKind.PROTOCOL: "protocol", ErrorKind.REMOTE: "remote",
     ErrorKind.INVALID_STATE: "protocol",
 }
+
+
+LOCK_DIR = Path("/run/hideme-gui-controller")
+
+
+@contextmanager
+def operation_lock():
+    LOCK_DIR.mkdir(mode=0o700, exist_ok=True)
+    info = LOCK_DIR.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o700:
+        raise PermissionError
+    fd = os.open(LOCK_DIR / "operation.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW |
+                 os.O_CLOEXEC | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o600):
+            raise PermissionError
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
 
 
 def check_socket(path: str, owner: int = 0) -> None:

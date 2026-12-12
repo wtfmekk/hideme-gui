@@ -1,7 +1,7 @@
 # Local development package; builds the committed HEAD of this checkout.
 # Review the PKGBUILD and source before installing; do not run makepkg as root.
 pkgname=hideme-gui-dev
-pkgver=0.0.10.dev1
+pkgver=0.0.10.dev2
 pkgrel=1
 pkgdesc='Unofficial hide.me mock GUI and experimental live controller'
 arch=('any')
@@ -17,7 +17,7 @@ prepare() {
     mkdir -p "$srcdir/hideme-gui"
     # Snapshot only committed files, not credentials or other local files.
     git -C "$startdir" archive --format=tar HEAD | bsdtar -xf - -C "$srcdir/hideme-gui"
-    grep -Fx 'version = "0.0.10.dev1"' "$srcdir/hideme-gui/pyproject.toml" >/dev/null
+    grep -Fx 'version = "0.0.10.dev2"' "$srcdir/hideme-gui/pyproject.toml" >/dev/null
 }
 
 check() {
@@ -58,4 +58,5 @@ package() {
     for module in privacy security installation tokens connections validation guarded-switch-lab interface; do
         install -Dm644 "docs/$module.md" "$pkgdir/usr/share/doc/hideme-gui/$module.md"
     done
+    PYTHONPATH=src python -B -c 'import sys; from hideme_gui.install_check import verify_stage; verify_stage(sys.argv[1])' "$pkgdir"
 }

@@ -3,27 +3,23 @@
 All inputs are allowlisted. No raw API replies, routing mutations, or credentials
 are exposed to the GUI. A failed/unknown cleanup never reports disconnected.
 """
-import fcntl
 import json
 import os
-from pathlib import Path
 import socket
 import select
 import stat
 import struct
 import subprocess
 import sys
-from contextlib import contextmanager
 
 from .backend import UnixHTTPConnection, MAX_RESPONSE, parse_state
-from .privileged import authorized_invocation, check_socket
+from .privileged import authorized_invocation, check_socket, operation_lock
 from .preflight import snapshot, ENV, KEYS
 from . import dns_guard, recovery, switch_guard
 from .live_protocol import HOSTS, valid_args, MESSAGES, progress_frame, CANCEL_BYTE
 
 UNIT = "hideme-gui-live.service"
 SOCKET = "/run/hideme-gui-live/control.sock"
-LOCK_DIR = Path("/run/hideme-gui-controller")
 _progress_enabled = False
 _cancel_enabled = False
 
@@ -100,25 +96,6 @@ def stopped(info):
 def clear_routes(snap):
     return set(snap["checks"]) == set(KEYS) and all(
         value == "clear" for value in snap["checks"].values())
-
-
-@contextmanager
-def operation_lock():
-    LOCK_DIR.mkdir(mode=0o700, exist_ok=True)
-    info = LOCK_DIR.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o700:
-        raise PermissionError
-    fd = os.open(LOCK_DIR / "operation.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW |
-                 os.O_CLOEXEC | os.O_NONBLOCK, 0o600)
-    try:
-        info = os.fstat(fd)
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
-                or stat.S_IMODE(info.st_mode) != 0o600):
-            raise PermissionError
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield
-    finally:
-        os.close(fd)
 
 
 class OwnedConnection(UnixHTTPConnection):

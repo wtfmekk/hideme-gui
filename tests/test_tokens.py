@@ -75,7 +75,8 @@ class TokenFileTests(unittest.TestCase):
 
     def test_unsafe_parent(self):
         self.put()
-        # A world-writable /tmp ancestor is not an acceptable production path.
+        # Exercise a writable parent regardless of the host temporary directory.
+        self.path.parent.chmod(0o770)
         with self.assertRaises(token_ops.TokenProblem):
             token_ops.read_token(self.path, self.owner, True)
 
@@ -148,3 +149,113 @@ class ProtocolTests(unittest.TestCase):
     def test_missing_readiness(self, read):
         self.assertEqual(token_ops.readiness(), "missing")
 
+
+class CoordinationTests(unittest.TestCase):
+    IDLE = b"LoadState=loaded\nActiveState=inactive\nSubState=dead\nMainPID=0\n"
+
+    def setUp(self):
+        from contextlib import ExitStack
+        from types import SimpleNamespace
+        from hideme_gui import privileged, live_ops
+
+        self.live = live_ops
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        self.directory = root / "controller"
+        stack.enter_context(patch.object(privileged, "LOCK_DIR", self.directory))
+        self.original_paths = token_ops.PENDING
+        self.paths = tuple(root / p.name for p in token_ops.PENDING)
+        stack.enter_context(patch.object(token_ops, "PENDING", self.paths))
+        # Use real independent flock descriptors. Only simulate root ownership
+        # for the isolated lock directory and its lock file.
+        lstat, fstat = Path.lstat, os.fstat
+
+        def directory_info(path):
+            info = lstat(path)
+            if path == self.directory:
+                return SimpleNamespace(st_uid=0, st_mode=info.st_mode)
+            return info
+
+        def lock_info(fd):
+            info = fstat(fd)
+            if info.st_ino == (self.directory / "operation.lock").stat().st_ino:
+                return SimpleNamespace(st_uid=0, st_mode=info.st_mode, st_nlink=info.st_nlink)
+            return info
+
+        stack.enter_context(patch.object(Path, "lstat", directory_info))
+        stack.enter_context(patch.object(os, "fstat", lock_info))
+        self.run = stack.enter_context(patch.object(token_ops.subprocess, "run",
+            return_value=subprocess.CompletedProcess([], 0, self.IDLE)))
+        self.socket = stack.enter_context(patch.object(token_ops, "check_socket"))
+        self.state = stack.enter_context(patch.object(token_ops, "read_state"))
+        self.state.return_value.code = "clean"
+        self.read = stack.enter_context(patch.object(token_ops, "read_token", return_value=OLD))
+        self.rotate = stack.enter_context(patch.object(token_ops, "_renew_file", return_value="renewed"))
+
+    def test_live_lock_rejects_refresh_before_any_service_or_token_access(self):
+        with self.live.operation_lock():
+            self.assertEqual(token_ops.renew(), "busy")
+        self.run.assert_not_called()
+        self.socket.assert_not_called()
+        self.read.assert_not_called()
+        self.rotate.assert_not_called()
+
+    def test_refresh_blocks_live_dispatch_and_second_refresh_then_releases(self):
+        def during_refresh(old, path):
+            with patch.object(self.live, "explicit_disconnect") as disconnect:
+                self.assertEqual(self.live.dispatch(["disconnect"]), "busy")
+                disconnect.assert_not_called()
+            self.assertEqual(token_ops.renew(), "busy")
+            return "renewed"
+
+        self.rotate.side_effect = during_refresh
+        self.assertEqual(token_ops.renew(), "renewed")
+        with self.live.operation_lock():
+            pass
+        self.rotate.assert_called_once_with(OLD, token_ops.TOKEN_PATH)
+        self.socket.assert_called_once_with(token_ops.DEFAULT_SOCKET)
+
+    def test_nonidle_or_malformed_unit_blocks_refresh(self):
+        for reply in (b"", self.IDLE.replace(b"inactive", b"active"),
+                      self.IDLE.replace(b"inactive", b"failed"),
+                      self.IDLE.replace(b"dead", b"running"),
+                      self.IDLE.replace(b"loaded", b"not-found"),
+                      self.IDLE.replace(b"PID=0", b"PID=23"),
+                      self.IDLE + b"MainPID=0\n"):
+            self.run.return_value.stdout = reply
+            self.assertEqual(token_ops.renew(), "service_not_idle")
+        self.read.assert_not_called()
+        self.rotate.assert_not_called()
+
+    def test_unavailable_or_timed_out_unit_releases_lock(self):
+        self.run.return_value.returncode = 1
+        self.assertEqual(token_ops.renew(), "service_unavailable")
+        self.run.side_effect = subprocess.TimeoutExpired([], 5)
+        self.assertEqual(token_ops.renew(), "service_unavailable")
+        self.read.assert_not_called()
+        with self.live.operation_lock():
+            pass
+
+    def test_pending_cleanup_blocks_refresh(self):
+        for path in self.paths:
+            path.touch()
+            self.assertEqual(token_ops.renew(), "service_not_idle")
+            path.unlink()
+        self.read.assert_not_called()
+
+    def test_development_backend_must_also_be_clean(self):
+        self.state.return_value.code = "connected"
+        self.assertEqual(token_ops.renew(), "service_not_idle")
+        self.read.assert_not_called()
+
+    def test_untrusted_lock_directory_fails_closed(self):
+        self.directory.mkdir(mode=0o755)
+        self.directory.chmod(0o755)
+        self.assertEqual(token_ops.renew(), "failed")
+        self.run.assert_not_called()
+
+    def test_marker_locations_match_live_controller(self):
+        from hideme_gui import recovery, dns_guard, switch_guard
+        self.assertEqual(self.original_paths, (recovery.JOURNAL, dns_guard.BASELINE, switch_guard.MARKER))
+        self.assertEqual(token_ops.LOCK_DIR, recovery.JOURNAL.parent)

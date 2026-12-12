@@ -91,3 +91,40 @@ class InstallationTests(unittest.TestCase):
         self.assertIn('unittest discover', pkg)
         self.assertIn('git -C "$startdir" archive', pkg)
         self.assertNotIn('systemctl', pkg)
+
+    def test_module_manifest_matches_both_package_lists(self):
+        import re
+        pkg = (ROOT / "PKGBUILD").read_text()
+        groups = re.findall(r"for module in (.*?); do", pkg)
+        for group, names in zip(("app", "private"), groups[:2]):
+            prefix = "/usr/lib/hideme-gui/" + group + "/hideme_gui/"
+            actual = {path[len(prefix):]: mode for path, mode in FILES.items()
+                      if path.startswith(prefix)}
+            self.assertEqual(actual, dict.fromkeys(names.split(), 0o644))
+        self.assertIn("verify_stage(", pkg)
+
+    def test_stage_must_match_files_types_and_modes(self):
+        from hideme_gui.install_check import verify_stage
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, mode in FILES.items():
+                path = root / name.lstrip("/")
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                path.chmod(mode)
+            verify_stage(root)
+            extra = root / "unexpected"
+            extra.touch()
+            with self.assertRaises(ValueError):
+                verify_stage(root)
+            extra.unlink()
+            module = root / "usr/lib/hideme-gui/app/hideme_gui/live_ui.py"
+            module.chmod(0o600)
+            with self.assertRaises(ValueError):
+                verify_stage(root)
+            module.unlink()
+            with self.assertRaises(ValueError):
+                verify_stage(root)
+            module.symlink_to("dashboard.py")
+            with self.assertRaises(ValueError):
+                verify_stage(root)

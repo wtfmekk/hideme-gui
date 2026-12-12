@@ -32,7 +32,7 @@ MESSAGES = {
     "blocked": "Preflight blocked. Check token, competing VPN processes and routing.",
     "failed_clean": "Connection failed; backend stopped and known routing checks clear.",
     "recovery": "State or cleanup uncertain. Use Disconnect/recovery, then hideme-gui-preflight and hideme-gui-leak-check.",
-    "busy": "Another live operation is in progress. Check status after it finishes.",
+    "busy": "Another live operation or token refresh is in progress. Check status after it finishes.",
     "denied": "Administrator authorization denied.",
     "unavailable": "Live controller unavailable or reply invalid. State unknown.",
 }
