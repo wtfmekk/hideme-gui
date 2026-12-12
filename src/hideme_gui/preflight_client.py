@@ -42,7 +42,7 @@ def ready(obj):
 def summary(obj):
     lines = [TOKENS[obj["token"]]]
     lines.extend(f"{label}: {obj['checks'][key]}" for key, label in LABELS.items())
-    lines.append("Snapshot clear; live connections still disabled." if ready(obj)
+    lines.append("Snapshot clear. This check did not start a VPN connection." if ready(obj)
                  else "Preflight blocked; resolve conflicts or unknown checks.")
     lines.append("Read-only snapshot, not proof of VPN protection or absence of other VPNs.")
     return "\n".join(lines)

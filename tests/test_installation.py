@@ -128,3 +128,15 @@ class InstallationTests(unittest.TestCase):
             module.symlink_to("dashboard.py")
             with self.assertRaises(ValueError):
                 verify_stage(root)
+
+
+class LicenseTests(unittest.TestCase):
+    def test_license_metadata_and_package(self):
+        recipe = (ROOT / "PKGBUILD").read_text()
+        metadata = (ROOT / "pyproject.toml").read_text()
+        self.assertIn("Version 3, 29 June 2007", (ROOT / "LICENSE").read_text())
+        self.assertIn('license = "GPL-3.0-only"', metadata)
+        self.assertIn('license-files = ["LICENSE"]', metadata)
+        self.assertIn("license=('GPL-3.0-only')", recipe)
+        self.assertIn('install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"', recipe)
+        self.assertEqual(FILES["/usr/share/licenses/hideme-gui-dev/LICENSE"], 0o644)

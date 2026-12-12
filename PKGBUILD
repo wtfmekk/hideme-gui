@@ -1,12 +1,12 @@
 # Local development package; builds the committed HEAD of this checkout.
 # Review the PKGBUILD and source before installing; do not run makepkg as root.
 pkgname=hideme-gui-dev
-pkgver=0.0.10.dev3
+pkgver=0.0.10.dev4
 pkgrel=1
 pkgdesc='Unofficial hide.me mock GUI and experimental live controller'
 arch=('any')
 url='https://github.com/wtfmekk/hideme-gui'
-# No project license has been selected yet; local testing only.
+license=('GPL-3.0-only')
 depends=('python' 'pyside6' 'polkit' 'iproute2' 'procps-ng' 'systemd')
 makedepends=('git')
 optdepends=('hide-client: official VPN backend' 'nftables: VM-only guarded switch test' 'wireguard-tools: VM-only marked transport verification')
@@ -56,6 +56,7 @@ package() {
     install -Dm755 packaging/bin/hideme-gui-status "$pkgdir/usr/bin/hideme-gui-status"
     install -Dm755 packaging/bin/hideme-gui-check "$pkgdir/usr/bin/hideme-gui-check"
     install -Dm644 packaging/hideme-gui.desktop "$pkgdir/usr/share/applications/hideme-gui.desktop"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     for module in privacy security installation tokens connections validation guarded-switch-lab interface; do
         install -Dm644 "docs/$module.md" "$pkgdir/usr/share/doc/hideme-gui/$module.md"
     done

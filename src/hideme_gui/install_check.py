@@ -4,6 +4,7 @@ import stat
 from pathlib import Path
 
 FILES = {
+    "/usr/share/licenses/hideme-gui-dev/LICENSE": 0o644,
     "/usr/bin/hideme-gui": 0o755,
     "/usr/bin/hideme-gui-check": 0o755,
     "/usr/bin/hideme-gui-leak-check": 0o755,

@@ -5,7 +5,7 @@ A lightweight Qt 6 desktop client for hide.me on CachyOS and Arch Linux. Choose 
 > **Unofficial · Pre-alpha software**  
 > This community project is independent of hide.me. The default launch is an offline simulation. Live mode can change routing and DNS, interrupt connectivity, or leave cleanup pending. A green indicator cannot establish leak protection. Do not rely on this build for sensitive traffic.
 
-**Development build** `0.0.10.dev3-1` on `develop` · **Planned first public alpha** `0.1.0-alpha.1` (unreleased)
+**Development build** `0.0.10.dev4-1` on `develop` · **Planned first public alpha** `0.1.0-alpha.1` (unreleased)
 
 ## Choose a starting point
 
@@ -71,3 +71,9 @@ The frontend sends no tracking or analytics and does not upload crash reports. L
 | [Roadmap](docs/roadmap.md) | Development milestones, target observations and outstanding validation |
 
 Some guides preserve earlier development stages. For the current launch modes and package layout, use this page and the installation guide. The [development guidelines](AGENTS.md) apply to contributions. Never attach tokens, keys, raw API replies or unredacted network configuration to an issue.
+
+## Licence
+
+hideme-gui is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). It comes without warranty to the extent permitted by law.
+
+Python, PySide6, system tools and the separately installed [hide-client 0.9.14](https://github.com/eventure/hide.client.linux/blob/v0.9.14/LICENSE.md) retain their own licences. This package does not bundle the VPN backend.

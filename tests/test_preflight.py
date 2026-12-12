@@ -84,7 +84,15 @@ class ClientTests(unittest.TestCase):
     def test_clear_is_not_protection(self):
         obj = c.parse_reply(json.dumps(self.sample()).encode())
         self.assertTrue(c.ready(obj))
-        self.assertIn("live connections still disabled", c.summary(obj))
+        self.assertIn("Snapshot clear. This check did not start a VPN connection.", c.summary(obj))
+        self.assertIn("not proof of VPN protection", c.summary(obj))
+        self.assertNotIn("still disabled", c.summary(obj))
+
+    def test_missing_token_never_reports_clear_snapshot(self):
+        obj = self.sample()
+        obj["token"] = "missing"
+        self.assertNotIn("Snapshot clear", c.summary(obj))
+        self.assertIn("blocked", c.summary(obj))
 
     def test_unknown_blocks(self):
         obj = self.sample()

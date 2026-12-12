@@ -228,3 +228,11 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - User reported all 13 validation checks passed, including all 426 unit tests, package build, 60 installed file checks, pacman verification, startup and the 0.0.10.dev3 diagnostics version.
 - Dismissing authorization displayed appropriate messages and preserved the VPN connection and session statistics. Tray notifications, normal connect and disconnect, Disconnect and Quit, and settings persistence also passed.
 - Crash metadata and contradictory authorization outcomes were covered by offline tests. Independent leak and VM/firewall validation remain outstanding.
+
+## 0.0.10.dev3 pre-alpha regression at `3349310`
+
+The maintainer reported 426 native tests, 7 package checks, 37 GUI checks and 12 reinstallation checks passed on CachyOS. Removing the GUI package preserved the resolver checksum and observed routing rules. The only observed controller remnant was an empty root-only `operation.lock`. Reinstallation and subsequent live use succeeded. No independent external leak result is implied.
+
+## 0.0.10.dev4 release preparation
+
+Added GPL-3.0-only metadata and licence packaging, updated the manifest to 61 files and corrected the shared preflight success message. Native validation of this revision is pending.

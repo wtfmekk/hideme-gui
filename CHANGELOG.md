@@ -4,16 +4,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). T
 
 ## [Unreleased]
 
-Target **0.1.0-alpha.1** · Current development package **0.0.10.dev3-1**
+Target **0.1.0-alpha.1** · Current development package **0.0.10.dev4-1**
 
 ### Added
 
+- GPL-3.0-only licensing for the frontend, with the full licence in the source tree, Python distribution and Arch package.
 - Installation and removal instructions, a feature matrix, privacy and security guidance, and a same-boot recovery guide.
 - A pre-release checklist covering local checks, desktop behaviour and controlled network testing.
 
 ### Changed
 
 - Separated the offline simulator, read-only preflight and experimental live controller in the quick start.
+
+### Fixed
+
+- The successful preflight summary now explains that the check did not start a connection. The live controller remains available separately.
 
 ### Security
 

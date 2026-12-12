@@ -24,7 +24,7 @@ sha256sum /etc/resolv.conf
 
 | Observation | Meaning and next action |
 |---|---|
-| Preflight shows `present_unverified` and all seven checks clear | Local prerequisites passed at that instant. The message “Snapshot clear; live connections still disabled.” refers to the check-only workflow. Launch `hideme-gui --live` separately to control a session. |
+| Preflight shows `present_unverified` and all seven checks clear | Local prerequisites passed at that instant. Preflight leaves the network unchanged. Launch `hideme-gui --live` separately to control a session. |
 | Conflict | Check for an existing `hide.me` process, `hide.me@*.service` instance, `vpn` interface or IPv4/IPv6 policy rules and routes involving table 55555. An active session can explain a conflict. Disconnect through its owning manager. Never remove unknown routes by number. |
 | Unknown or incomplete | An inspection failed or yielded inadequate evidence. Check [package integrity and dependencies](installation.md). Do not infer a clean machine. |
 | Route samples `vpn`, `other`, `loopback_hold` or `unknown` | The diagnostic asks the kernel about two destinations per address family without sending test traffic. During a connection, investigate unexpected paths. After disconnect ordinary non-VPN paths are expected. |

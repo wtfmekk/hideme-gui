@@ -1,20 +1,18 @@
 # First public alpha sign-off
 
-**Decision for 0.0.10.dev3-1 — hold the 0.1.0-alpha.1 tag.** Record the exact candidate commit and package version for each run. Use a normal account and a disposable CachyOS or Arch desktop with a local console. Keep credentials, personal paths and raw output out of public results.
+**Decision for 0.0.10.dev4-1 — hold the 0.1.0-alpha.1 tag.** Record the exact candidate commit and package version for each run. Use a normal account and a disposable CachyOS or Arch desktop with a local console. Keep credentials, personal paths and raw output out of public results.
 
 ## Evidence so far
 
 | Check | Evidence | Remaining work |
 |---|---|---|
-| Previous CachyOS validation | Maintainer reported 13/13 checks including 426 tests, package installation and live regression | Repeat on the final candidate including removal |
-| Current restricted workspace | 426 tests discovered, 50 skipped without PySide6, one failure and 12 error records. Unix socket operations returned EPERM, including a missing-socket classification mismatch and two cascading test errors | Obtain a clean native run |
-| Offline workflow | 22 workflow tests passed. An adapted PySide2 copy passed 356 focused tests and displayed simulator and preflight windows offscreen | Confirm with unmodified PySide6 and a real desktop agent |
-| Packaging | Recipe syntax and isolated package staging passed with 60 files | No makepkg or pacman here. Staging does not exercise installation, ownership or removal |
+| CachyOS Dev3 at `3349310` | Maintainer reported 426 unit tests, 7 package checks, 37 GUI checks and 12 reinstall checks passed. Resolver checksum and policy rules matched after removal. Only an empty controller lock remained. | Repeat on Dev4 and the final release candidate |
+| Dev4 package | Expect 61 files including the frontend licence | Confirm native build, upgrade, removal and reinstallation |
 | Network assurance | Local checks and earlier manual observations only | Independent interruption and external traffic tests outstanding |
 
 ## 1. Freeze and test the candidate
 
-Resolve the project licence before public distribution. The current PKGBUILD marks this as local testing only. Align the release version in packaging, Python metadata, runtime and public guides. Review the preflight success text about disabled live connections against the separately available controller.
+Verify `GPL-3.0-only` in the project and package metadata. Confirm permission to license all contributions and provide the corresponding source for distributed binaries. Keep hide-client separately installed. Align packaging, runtime and documentation versions. Verify that successful preflight describes a read-only check in both the CLI and GUI.
 
 ```sh
 git status --short
