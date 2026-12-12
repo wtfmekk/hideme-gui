@@ -157,3 +157,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - Added state indicator, Show/Hide and normal guarded Quit for simulation and live dashboards. Included the unprivileged tray module in packaging and installation checks. No backend changes.
 - Eight new tests (three state mappings and five Qt lifecycle checks), plus manifest coverage. Expected full suite 352 based on the prior 344 estimate.
 - Focused run passed 67 with 18 Qt skips because PySide6 was unavailable. A separate offscreen PySide2 compatibility copy passed 85 with an adapter for the older signal blocker API. Full PySide6 suite, Arch build, desktop tray behaviour and live checks await CachyOS validation. VM/firewall validation remains deferred.
+
+## 0.0.9.dev1-2 tray Quit follow-up
+- User reported 10/12 dev1 checks passed. Tray Quit did nothing in both connected and disconnected live states. Native cause unconfirmed.
+- Keep an explicit non-special Quit action, close the menu and defer the window close request. Retain busy and confirmation checks. Only after acceptance hide the icon and explicitly quit Qt.
+- Three additional tests (355 expected overall). Focused run passed 67 with 21 Qt skips. Separate adapted PySide2 offscreen copy passed 88 and a real event loop exited after a rejected then accepted close with automatic last-window quit disabled. PySide6 desktop retest pending, including hidden and visible windows, declined confirmation and idle exit.

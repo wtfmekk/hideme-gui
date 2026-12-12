@@ -1,6 +1,6 @@
 """Optional desktop controls. All close decisions belong to the main window."""
 from PySide6.QtCore import Qt, QTimer, QRectF, QPointF
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from .presentation import tray_status
@@ -39,7 +39,13 @@ class WindowTray(QSystemTrayIcon):
         self.menu.addAction("Show window").triggered.connect(self.restore)
         self.menu.addAction("Hide window").triggered.connect(self.hide_window)
         self.menu.addSeparator()
-        self.menu.addAction("Quit").triggered.connect(self.quit_window)
+        self.quit_action = QAction("Quit hide.me GUI", self.menu)
+        self.quit_action.setMenuRole(QAction.MenuRole.NoRole)
+        self.menu.addAction(self.quit_action)
+        self.quit_timer = QTimer(self)
+        self.quit_timer.setSingleShot(True)
+        self.quit_timer.timeout.connect(self._close_window)
+        self.quit_action.triggered.connect(self.quit_window)
         self.setContextMenu(self.menu)
         self.activated.connect(self.activate_window)
         self.watch = QTimer(self)
@@ -87,8 +93,23 @@ class WindowTray(QSystemTrayIcon):
                 self.restore()
 
     def quit_window(self):
-        if QApplication.activeModalWidget() is None:
-            # A visible primary window ensures lastWindowClosed works and
-            # any busy message or live close confirmation can be seen.
-            self.restore()
-            self.window.close()
+        # Leave the native menu activation before entering a modal close prompt.
+        if self.quit_action.isEnabled():
+            self.quit_action.setEnabled(False)
+            self.menu.close()
+            self.quit_timer.start(0)
+
+    def _close_window(self):
+        dialog = QApplication.activeModalWidget()
+        if dialog is not None:
+            dialog.raise_()
+            dialog.activateWindow()
+            self.quit_action.setEnabled(True)
+            return
+        self.restore()
+        # The controller owns busy checks, confirmation and watcher shutdown.
+        if not self.window.close():
+            self.quit_action.setEnabled(True)
+            return
+        self.hide()
+        QApplication.quit()

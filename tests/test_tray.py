@@ -67,11 +67,44 @@ class TrayTests(unittest.TestCase):
     def test_quit_respects_close_rejection(self):
         self.hide()
         self.window.reject_close = True
-        self.tray.menu.actions()[-1].trigger()
-        self.assertTrue(self.window.isVisible())
-        self.window.reject_close = False
-        self.tray.quit_window()
-        self.assertTrue(self.window.isHidden())
+        with patch("hideme_gui.tray.QApplication") as qt:
+            qt.activeModalWidget.return_value = None
+            self.tray.menu.actions()[-1].trigger()
+            self.app.processEvents()
+            self.assertTrue(self.window.isVisible())
+            self.assertTrue(self.tray.quit_action.isEnabled())
+            qt.quit.assert_not_called()
+
+    def test_open_menu_quit_defers_then_exits_once(self):
+        self.tray.menu.show()
+        with patch("hideme_gui.tray.QApplication") as qt, patch.object(self.tray, "hide") as hide:
+            qt.activeModalWidget.return_value = None
+            self.tray.quit_action.trigger()
+            self.tray.quit_window()
+            self.assertFalse(self.tray.menu.isVisible())
+            self.assertTrue(self.window.isVisible())
+            qt.quit.assert_not_called()
+            self.app.processEvents()
+            self.assertTrue(self.window.isHidden())
+            hide.assert_called_once_with()
+            qt.quit.assert_called_once_with()
+
+    def test_hidden_quit_exits(self):
+        self.hide()
+        with patch("hideme_gui.tray.QApplication") as qt:
+            qt.activeModalWidget.return_value = None
+            self.tray.quit_action.trigger()
+            self.app.processEvents()
+            qt.quit.assert_called_once_with()
+
+    def test_existing_modal_blocks_quit_and_allows_retry(self):
+        with patch("hideme_gui.tray.QApplication") as qt:
+            self.tray.quit_action.trigger()
+            self.app.processEvents()
+            qt.activeModalWidget.return_value.activateWindow.assert_called_once()
+            qt.quit.assert_not_called()
+            self.assertTrue(self.tray.quit_action.isEnabled())
+            self.assertTrue(self.window.isVisible())
 
     def test_context_click_does_not_hide(self):
         self.tray.activate_window(QSystemTrayIcon.ActivationReason.Context)
