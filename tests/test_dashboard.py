@@ -109,7 +109,28 @@ class DashboardTests(unittest.TestCase):
         window.deleteLater()
 
 
-    def test_live_banner_moved_to_pinned_footer(self):
+    def test_alpha_warning_stays_visible_above_scrolling_content(self):
+        self.window.resize(360, 480)
+        self.window.show()
+        notice = self.view.alpha_notice
+        self.assertIs(notice.parentWidget(), self.window)
+        self.assertTrue(notice.wordWrap())
+        self.assertIn("only on the developer", notice.text())
+        self.assertIn("No independent testing", notice.text())
+        self.assertIn("VPN leaks or connection interruptions", notice.text())
+        self.view.details_toggle.click()
+        self.app.processEvents()
+        self.assertTrue(notice.isVisible())
+        self.assertGreaterEqual(notice.height(), notice.heightForWidth(notice.width()))
+
+    def test_preflight_has_same_warning(self):
+        from hideme_gui.live_check_ui import build_window
+        window = build_window()
+        self.addCleanup(window.deleteLater)
+        self.assertEqual(window.layout().itemAt(0).widget().text(),
+                         self.view.alpha_notice.text())
+
+    def test_live_footer_is_pinned(self):
         self.assertIsNone(self.view.mode_banner)
         self.assertIn("Experimental", self.view.footer_warning.text())
         self.assertIn("Protection unverified", self.view.footer_warning.text())

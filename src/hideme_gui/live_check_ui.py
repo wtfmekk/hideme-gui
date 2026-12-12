@@ -9,10 +9,13 @@ def build_window():
     from PySide6.QtCore import QProcess, QTimer
     from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QPushButton
 
+    from .dashboard import alpha_warning
+
     window = QWidget()
     window.setWindowTitle("hide.me GUI — Live preflight")
     window.resize(470, 390)
     layout = QVBoxLayout(window)
+    layout.addWidget(alpha_warning())
     layout.addWidget(QLabel("Live diagnostics • Read only • No VPN protection"))
     status = QLabel("Run a preflight to inspect the actual system.")
     status.setWordWrap(True)

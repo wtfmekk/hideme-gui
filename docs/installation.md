@@ -1,6 +1,6 @@
 # Install and remove hideme-gui on CachyOS or Arch Linux
 
-**Unofficial pre-alpha build** · `hideme-gui-dev` · `0.0.10.dev4-1` · [Back to README](https://github.com/wtfmekk/hideme-gui/blob/develop/README.md)
+**Unofficial pre-alpha build** · `hideme-gui-dev` · `0.0.10.dev4-2` · [Back to README](https://github.com/wtfmekk/hideme-gui/blob/develop/README.md)
 
 > Use a normal desktop account. Never run `makepkg`, the GUI, tests or checkout helpers as root. Use administrator privileges for package management and the specific installed actions you approve. Do not install privileged files manually from a writable checkout.
 
@@ -63,14 +63,14 @@ Stop on any failure. The recipe repeats the suite in `check()`, compares package
 Use the exact archive path printed by `makepkg --packagelist`. For this revision with standard Arch compression, the commands are below. Substitute the printed path if your output directory or compression differs.
 
 ```sh
-pacman -Qip ./hideme-gui-dev-0.0.10.dev4-1-any.pkg.tar.zst
-pacman -Qlp ./hideme-gui-dev-0.0.10.dev4-1-any.pkg.tar.zst
+pacman -Qip ./hideme-gui-dev-0.0.10.dev4-2-any.pkg.tar.zst
+pacman -Qlp ./hideme-gui-dev-0.0.10.dev4-2-any.pkg.tar.zst
 ```
 
 Compare the contents with the layout below. If the package name, version or files are unexpected, stop. Once satisfied, install the reviewed archive.
 
 ```sh
-sudo pacman -U ./hideme-gui-dev-0.0.10.dev4-1-any.pkg.tar.zst
+sudo pacman -U ./hideme-gui-dev-0.0.10.dev4-2-any.pkg.tar.zst
 ```
 
 Alternatively, after reviewing the source and recipe, `env BUILDDIR="$HOME/.cache/hideme-gui-makepkg" makepkg -si` builds and asks pacman to install in one flow. Use one installation route. The separate build and install steps above give you an archive inspection point.

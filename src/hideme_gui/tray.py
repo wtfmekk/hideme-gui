@@ -51,6 +51,10 @@ class WindowTray(QSystemTrayIcon):
         self.summary.setEnabled(False)
         self.menu.addSeparator()
         if live:
+            for line in ("⚠ Tested only on the developer’s machine",
+                         "No independent leak or interruption tests"):
+                self.menu.addAction(line).setEnabled(False)
+            self.menu.addSeparator()
             self.requested = self.menu.addAction("Requested server: Unknown (exit unverified)")
             self.requested.setEnabled(False)
             self.connect_action = self.menu.addAction("Connect")

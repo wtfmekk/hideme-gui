@@ -1,11 +1,14 @@
 # hideme-gui
 
+> [!WARNING]
+> **Tested only on the developer’s machine.** No independent testing has assessed VPN leaks or what happens when the connection drops. Traffic or DNS requests could leave the VPN tunnel, even if the dashboard shows a connection. **Do not rely on this build for sensitive traffic.**
+
 A lightweight Qt 6 desktop client for hide.me on CachyOS and Arch Linux. Choose a free server, manage a connection from the dashboard or tray, and see transfer rates and session totals without running the desktop as root.
 
 > **Unofficial · Pre-alpha software**  
-> This community project is independent of hide.me. The default launch is an offline simulation. Live mode can change routing and DNS, interrupt connectivity, or leave cleanup pending. A green indicator cannot establish leak protection. Do not rely on this build for sensitive traffic.
+> This community project is independent of hide.me. The default launch is an offline simulation. Live mode can change routing and DNS, interrupt connectivity, or leave cleanup pending.
 
-**Development build** `0.0.10.dev4-1` on `develop` · **Planned first public alpha** `0.1.0-alpha.1` (unreleased)
+**Development build** `0.0.10.dev4-2` on `develop` · **Planned first public alpha** `0.1.0-alpha.1` (unreleased)
 
 ## Choose a starting point
 

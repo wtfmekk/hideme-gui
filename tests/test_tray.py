@@ -45,6 +45,13 @@ class TrayTests(unittest.TestCase):
         self.assertTrue(self.window.isHidden())
         self.assertTrue(self.tray.watch.isActive())
 
+    def test_live_menu_warns_before_connect(self):
+        actions = self.tray.menu.actions()
+        before = actions[:actions.index(self.tray.connect_action)]
+        notices = [a.text() for a in before if not a.isEnabled()]
+        self.assertTrue(any("only on the developer" in s for s in notices))
+        self.assertIn("No independent leak or interruption tests", notices)
+
     def test_simulation_has_no_live_controls_or_messages(self):
         tray = WindowTray(self.window, False, {"simulation": "#be9cff"})
         self.assertFalse(hasattr(tray, "connect_action"))

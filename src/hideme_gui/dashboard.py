@@ -310,15 +310,32 @@ class ServerPicker(QWidget):
         self.list.viewport().update()
 
 
+def alpha_warning():
+    notice = label(
+        "WARNING • Tested only on the developer’s machine.\n"
+        "No independent testing for VPN leaks or connection interruptions. "
+        "Do not rely on this build for sensitive traffic.",
+        "alphaWarning", True)
+    notice.setStyleSheet(
+        "QLabel#alphaWarning { background: #402a0c; color: #ffe3a1; "
+        "border: 2px solid #ffbc47; border-radius: 6px; padding: 7px; "
+        "font-size: 13px; font-weight: 700; }")
+    return notice
+
+
 class Dashboard:
     def __init__(self, window, servers, *, live, default_index=0):
         window.setObjectName("vpnWindow")
         window.setStyleSheet(STYLE)
-        window.resize(520, 780)
+        window.resize(520, 860 if live else 780)
         window.setMinimumSize(360, 480)
         window.setMaximumWidth(580)
         outer = QVBoxLayout(window)
         outer.setContentsMargins(0, 0, 0, 0)
+        if live:
+            # Stay visible even when Details or the server list scrolls.
+            self.alpha_notice = alpha_warning()
+            outer.addWidget(self.alpha_notice)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)

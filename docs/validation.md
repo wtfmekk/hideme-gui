@@ -1,6 +1,6 @@
 # First public alpha sign-off
 
-**Decision for 0.0.10.dev4-1 — hold the 0.1.0-alpha.1 tag.** Record the exact candidate commit and package version for each run. Use a normal account and a disposable CachyOS or Arch desktop with a local console. Keep credentials, personal paths and raw output out of public results.
+**Decision for 0.0.10.dev4-2 — hold the 0.1.0-alpha.1 tag.** Record the exact candidate commit and package version for each run. Use a normal account and a disposable CachyOS or Arch desktop with a local console. Keep credentials, personal paths and raw output out of public results.
 
 ## Evidence so far
 
@@ -29,6 +29,8 @@ PYTHONPATH=src python -m hideme_gui
 - [ ] Check the simulation warning, window fit, copy preview and absence of sensitive data.
 
 ## 2. Verify documentation and package integration
+
+- [ ] Confirm the warning is readable at the minimum window size, with Details expanded, while connected, in preflight and above Connect in the tray menu.
 
 - [ ] Compare the [README](https://github.com/wtfmekk/hideme-gui/blob/develop/README.md) and [installation guide](installation.md) with the candidate's argument handling, package recipe, manifest, action XML, service and desktop launchers. Check version strings and every link.
 - [ ] Follow the reviewed build and install procedure. Inspect the archive before installation. Run `hideme-gui-check` and `pacman -Qkk hideme-gui-dev`. Compare installed paths, modes and ownership with the manifest.

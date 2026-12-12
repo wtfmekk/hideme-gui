@@ -4,9 +4,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). T
 
 ## [Unreleased]
 
-Target **0.1.0-alpha.1** · Current development package **0.0.10.dev4-1**
+Target **0.1.0-alpha.1** · Current development package **0.0.10.dev4-2**
 
 ### Added
+
+- Prominent testing limitations on the live dashboard, preflight window, tray menu and README.
 
 - GPL-3.0-only licensing for the frontend, with the full licence in the source tree, Python distribution and Arch package.
 - Installation and removal instructions, a feature matrix, privacy and security guidance, and a same-boot recovery guide.
