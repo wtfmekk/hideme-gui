@@ -6,8 +6,9 @@
 
 | Check | Evidence | Remaining work |
 |---|---|---|
-| CachyOS Dev3 at `3349310` | Maintainer reported 426 unit tests, 7 package checks, 37 GUI checks and 12 reinstall checks passed. Resolver checksum and policy rules matched after removal. Only an empty controller lock remained. | Repeat on Dev4 and the final release candidate |
-| Dev4 package | Expect 61 files including the frontend licence | Confirm native build, upgrade, removal and reinstallation |
+| CachyOS Dev3 at `3349310` | Maintainer reported 426 unit tests, 7 package checks, 37 GUI checks and 12 reinstall checks passed. Resolver checksum and policy rules matched after removal. Only an empty controller lock remained. | Repeat the full lifecycle on the final candidate |
+| CachyOS Dev4 upgrade | Maintainer reported 428 tests passed both directly and during packaging. The external build preserved a clean checkout. All 61 installation checks passed and pacman reported zero altered files. | Confirm removal and clean reinstallation on the final candidate |
+| Dev4 desktop | Maintainer confirmed corrected CLI and GUI preflight wording, dashboard startup, saved settings, normal connection, statistics and Disconnect and Quit. | Repeat on the versioned candidate |
 | Network assurance | Local checks and earlier manual observations only | Independent interruption and external traffic tests outstanding |
 
 ## 1. Freeze and test the candidate

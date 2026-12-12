@@ -235,4 +235,10 @@ The maintainer reported 426 native tests, 7 package checks, 37 GUI checks and 12
 
 ## 0.0.10.dev4 release preparation
 
-Added GPL-3.0-only metadata and licence packaging, updated the manifest to 61 files and corrected the shared preflight success message. Native validation of this revision is pending.
+Added GPL-3.0-only metadata and licence packaging, updated the manifest to 61 files and corrected the shared preflight success message.
+
+### Dev4 CachyOS results
+
+The maintainer restored tracked sources after an in-tree clean build removed them. With an external build directory, both direct and package runs passed 428 tests and the checkout remained clean. All ten upgrade and desktop checks passed, including 61 installation checks, zero altered files, corrected preflight wording in both interfaces, preferences, connection statistics and Disconnect and Quit.
+
+The clean removal and reinstall evidence comes from Dev3. The public alpha still needs a versioned candidate and [final sign-off](validation.md).
