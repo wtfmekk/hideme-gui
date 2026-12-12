@@ -48,3 +48,6 @@ Open the cog next to Details. Save applies changes and Cancel discards edits. Th
 - Confirm disconnect on Quit defaults on. Turning it off skips the question only for healthy routed connections. Authorization, successful cleanup and recovery safeguards still apply.
 
 Settings use $XDG_CONFIG_HOME/hideme-gui/settings.json (normally ~/.config/hideme-gui/settings.json). The separate autostart/hideme-gui-live.desktop entry determines login state. Modified or unrelated entries at this path are left alone. Disable Launch on login before uninstalling to remove the entry. No passwords, tokens, session history or diagnostic reports are stored in preferences.
+
+### 0.0.9.dev3-2 title-bar exit
+With Close to tray off, an accepted X close explicitly removes the tray icon and exits the GUI. If connected, accepting the GUI-only warning leaves the VPN running. Declining keeps the window and tray open. Use tray Quit to disconnect before exit. Minimise to tray is independent.

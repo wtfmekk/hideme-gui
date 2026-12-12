@@ -117,6 +117,10 @@ def build_window():
                 watcher.kill()
                 watcher.waitForFinished(1000)
             event.accept()
+            if not self.quitting:
+                # A title-bar close can leave the tray event loop running.
+                # Dispatch after closeEvent to avoid recursive close requests.
+                QTimer.singleShot(0, view.tray.finish_quit)
 
     window = Window()
     window.setWindowTitle("hide.me GUI — Experimental live")

@@ -405,3 +405,41 @@ class LiveQuitTests(unittest.TestCase):
             self.assertEqual(self.tray.notifications, choice == QDialogButtonBox.StandardButton.Cancel)
         self.assertTrue(self.prefs.path.exists())
         self.assertFalse(self.prefs.values["notifications"])
+
+    def test_close_disabled_idle_exits_even_with_tray(self):
+        self.idle()
+        self.prefs.values["close"] = False
+        with patch.object(WindowTray, "isVisible", return_value=True), \
+                patch.object(WindowTray, "isSystemTrayAvailable", return_value=True), \
+                patch.object(self.tray, "hide") as hide:
+            self.assertTrue(self.window.close())
+            self.app.processEvents()
+            hide.assert_called_once_with()
+            self.qt.quit.assert_called_once_with()
+            self.question.assert_not_called()
+
+    def test_close_disabled_connected_decline_then_accept_gui_only(self):
+        from PySide6.QtWidgets import QMessageBox
+        self.prefs.values["close"] = False
+        self.question.side_effect = [QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes]
+        with patch.object(WindowTray, "isVisible", return_value=True), \
+                patch.object(WindowTray, "isSystemTrayAvailable", return_value=True), \
+                patch.object(self.tray, "hide") as hide:
+            self.assertFalse(self.window.close())
+            self.app.processEvents()
+            self.assertTrue(self.window.isVisible())
+            hide.assert_not_called()
+            self.qt.quit.assert_not_called()
+            self.assertTrue(self.window.close())
+            self.app.processEvents()
+            self.assertEqual(self.helper.calls, 0)
+            hide.assert_called_once_with()
+            self.qt.quit.assert_called_once_with()
+
+    def test_close_disabled_busy_stays_open(self):
+        self.prefs.values["close"] = False
+        self.tray.disconnect_action.trigger()
+        self.assertFalse(self.window.close())
+        self.app.processEvents()
+        self.assertTrue(self.window.isVisible())
+        self.qt.quit.assert_not_called()

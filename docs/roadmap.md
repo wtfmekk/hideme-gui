@@ -187,3 +187,8 @@ See [installation](installation.md), [security](security.md) and [privacy](priva
 - Added the live settings cog, per-user window and notification preferences, opt-in login launch, server recall and optional healthy-session Quit confirmation. No auto-connect or privileged changes.
 - Added 16 tests plus installation manifest assertions. Focused run passed 79 with 41 Qt skips. Adapted PySide2 offscreen run passed 120 using simulated processes, isolated settings directories and mock tray availability. Inspected offscreen header and settings layout.
 - Full suite (387 expected from the prior estimate), Arch package, PySide6 desktop tray, login session and real authorization behaviour await target checks. Independent leak and VM/firewall testing remain deferred.
+
+## 0.0.9.dev3-2 title-bar exit
+- User reported 14/15 dev3 checks passed on CachyOS, including login launch. With Close to tray disabled, X closed the window but left the tray running.
+- Accepted title-bar closes now schedule explicit tray shutdown after closeEvent. Busy and declined closes stay open. Tray Quit retains its authorized disconnect flow.
+- Added three tests (390 expected overall). Two failed before the fix. Adapted PySide2 offscreen run passed 123 after the fix. A separate offscreen event loop with automatic last-window quit disabled exited with the tray hidden. Focused run passed 79 with 44 Qt skips. Native CachyOS retest pending.
