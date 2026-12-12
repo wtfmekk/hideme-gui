@@ -58,12 +58,15 @@ The frontend sends no tracking or analytics and does not upload crash reports. L
 | Guide | Use it for |
 |---|---|
 | [Installation and removal](docs/installation.md) | Build, inspect, install, verify and remove the package safely |
+| [Features and limits](docs/features-and-limitations.md) | Current capabilities and alpha constraints |
+| [Troubleshooting and recovery](docs/troubleshooting-and-recovery.md) | Resolve conflicts and check DNS after a dropped tunnel |
+| [Changelog](CHANGELOG.md) | Development history and upcoming alpha |
 | [Interface](docs/interface.md) | Dashboard, tray, notifications, settings and diagnostics |
 | [Tokens](docs/tokens.md) | Existing-token requirements and separately authorized renewal |
-| [Connection workflow](docs/connections.md) | Connection stages, cancellation and recovery history |
+| [Connection workflow](docs/connections.md) | Connection stages, cancellation and recovery |
 | [Security](docs/security.md) | Privilege boundaries, authorization and operating assumptions |
 | [Privacy](docs/privacy.md) | Local data, crash reports and diagnostic handling |
-| [Validation](docs/validation.md) | Controlled checks and their limits |
+| [Validation](docs/validation.md) | Alpha sign-off checklist and regression evidence |
 | [Guarded switching lab](docs/guarded-switch-lab.md) | Disposable-VM experiments only |
 | [Roadmap](docs/roadmap.md) | Development milestones, target observations and outstanding validation |
 

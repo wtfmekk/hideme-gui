@@ -10,7 +10,7 @@ After reviewing, building and installing the development package:
 - Missing, malformed or unsafe files are not overwritten or created. A token must be provided by an officially supported provisioning method outside the GUI.
 - The file must be owned by root, have mode 0600 or 0400, be a regular single-link file with trusted parent directories, and contain bounded nonempty base64. No automatic permission repair.
 
-## Coordination in 0.0.10.dev2
+## Coordination since 0.0.10.dev2
 
 An explicit refresh takes the same nonblocking operation lock as authorized live commands before inspecting either service. The helper holds it until the staged renewal and any replacement are complete. A competing operation returns busy. Wait for the original operation to finish and check its result before retrying. The read-only token check does not renew or take the lock.
 

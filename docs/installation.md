@@ -1,10 +1,10 @@
 # Install and remove hideme-gui on CachyOS or Arch Linux
 
-**Unofficial pre-alpha build** · `hideme-gui-dev` · `0.0.10.dev3-1` · [Back to README](../README.md)
+**Unofficial pre-alpha build** · `hideme-gui-dev` · `0.0.10.dev3-1` · [Back to README](https://github.com/wtfmekk/hideme-gui/blob/develop/README.md)
 
 > Use a normal desktop account. Never run `makepkg`, the GUI, tests or checkout helpers as root. Use administrator privileges for package management and the specific installed actions you approve. Do not install privileged files manually from a writable checkout.
 
-For an offline preview only, follow the [source quick start](../README.md#try-the-simulator-from-source). The Arch package is the supported way to install the system integration. Installing the Python project alone does not deploy the PolicyKit actions, helpers or systemd unit.
+For an offline preview only, follow the [source quick start](https://github.com/wtfmekk/hideme-gui/blob/develop/README.md#try-the-simulator-from-source). The Arch package is the supported way to install the system integration. Installing the Python project alone does not deploy the PolicyKit actions, helpers or systemd unit.
 
 [Build](#2-review-and-build) · [Verify installation](#3-check-what-was-installed) · [Live baseline](#4-establish-a-baseline-before-live-use) · [Disconnect](#disconnect-before-removal) · [Uninstall](#uninstallation-and-system-cleanup)
 
@@ -81,7 +81,7 @@ Alternatively, after reviewing the source and recipe, `makepkg -si` builds and a
 | `/usr/share/polkit-1/actions/` | Four action definitions, each named after its action ID with a `.policy` suffix |
 | `/usr/lib/systemd/system/hideme-gui-live.service` | Dedicated service managed by the authorized live helper |
 | `/usr/share/applications/hideme-gui.desktop` | **hide.me GUI (Development)**, which starts `/usr/bin/hideme-gui` in simulation |
-| `/usr/share/doc/hideme-gui/` | Eight packaged guides. The roadmap stays in the repository. |
+| `/usr/share/doc/hideme-gui/` | Eight packaged guides. The roadmap, feature matrix, troubleshooting guide, README and changelog stay in the repository. |
 
 Run these checks as your normal user.
 

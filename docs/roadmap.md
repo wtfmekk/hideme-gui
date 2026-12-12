@@ -1,5 +1,7 @@
 # Roadmap
 
+> Historical development notes. Use the [current guide](https://github.com/wtfmekk/hideme-gui/blob/develop/README.md) for supported behaviour.
+
 ## Verified on target machine
 - hide-client 0.9.14-1 service mode returns clean on protected socket.
 - Python 3.14 and PySide6 launch the GUI on CachyOS.

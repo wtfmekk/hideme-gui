@@ -1,4 +1,6 @@
-# Guarded switching lab — 0.0.7.dev1-5
+# Guarded switching lab
+
+Introduced in 0.0.7.dev1-5. The override below changes the packaged service command for this experiment only.
 
 **Disposable, local-console VM only. Not a production kill switch.** Do not use a remote-only VM, the main host, sensitive applications, or a guest with a firewall configuration you need to preserve. Take a VM snapshot first. A failed experiment can block Internet and LAN connectivity until explicit recovery or snapshot restoration. Do not flush nftables or blindly delete rules.
 
